@@ -56,7 +56,9 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=exc.status_code, content=err_payload(exc, req_id))
 
     @app.exception_handler(Exception)
-    async def handle_unexpected_error(request: Request, _exc: Exception):
+    async def handle_unexpected_error(request: Request, exc: Exception):
+        import logging
+        logging.getLogger("learnmate").exception("Unhandled server error: %s", exc)
         req_id = getattr(request.state, "request_id", None)
         err = AppError(
             code="ERR_INTERNAL_SERVER",
@@ -64,7 +66,12 @@ def create_app() -> FastAPI:
             status_code=500,
             retryable=True,
         )
-        return JSONResponse(status_code=500, content=err_payload(err, req_id))
+        headers = {}
+        origin = request.headers.get("origin")
+        if origin and (origin in settings.cors_origins or "*" in settings.cors_origins):
+            headers["Access-Control-Allow-Origin"] = origin
+            headers["Access-Control-Allow-Credentials"] = "true"
+        return JSONResponse(status_code=500, content=err_payload(err, req_id), headers=headers)
 
     @app.get("/api/v1/health")
     def health(request: Request):
