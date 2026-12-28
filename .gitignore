@@ -1,0 +1,29 @@
+# Environments & Secrets
+.env
+.env.*
+!.env.example
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.sqlite3
+backend/storage_local/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Frontend
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/tsconfig.tsbuildinfo
+npm-debug.log*
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/

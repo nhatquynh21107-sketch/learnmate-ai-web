@@ -1,0 +1,146 @@
+openapi: 3.1.0
+info:
+  title: LearnMate AI API
+  version: 1.0.0
+  description: REST API for LearnMate AI — Personalized Learning & Orchestration Platform
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Development
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service healthy
+  /auth/register:
+    post:
+      summary: Register account (local dev auth or synced profile)
+      responses:
+        "201":
+          description: Account created with Bearer token
+  /auth/login:
+    post:
+      summary: Login account
+      responses:
+        "200":
+          description: Authenticated with Bearer token
+  /profile:
+    get:
+      summary: Get learner profile and subjects
+      responses:
+        "200":
+          description: Profile data
+  /profile/onboarding:
+    put:
+      summary: Complete onboarding and create initial subject
+      responses:
+        "200":
+          description: Onboarding saved
+  /subjects:
+    get:
+      summary: List user subject portfolios
+      responses:
+        "200":
+          description: Subject list
+    post:
+      summary: Create a new subject portfolio
+      responses:
+        "201":
+          description: Subject created
+  /subjects/{subject_id}/dashboard:
+    get:
+      summary: Aggregated dashboard payload for a subject
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dashboard payload
+  /subjects/{subject_id}/materials:
+    post:
+      summary: Upload PDF material for processing
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Material uploaded and processed
+  /assessments/generate:
+    post:
+      summary: Generate validated MCQ assessment from subject materials
+      responses:
+        "201":
+          description: Assessment generated
+  /attempts/{attempt_id}/submit:
+    post:
+      summary: Submit answers for deterministic backend grading and mastery update
+      parameters:
+        - name: attempt_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Graded attempt with explanations and citations
+  /subjects/{subject_id}/plans/generate:
+    post:
+      summary: Propose a study plan draft_proposed based on goal, deadline, availability and mastery
+      parameters:
+        - name: subject_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Draft study plan proposed
+  /plans/{plan_id}/confirm:
+    post:
+      summary: Confirm draft study plan to activate it
+      parameters:
+        - name: plan_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Plan activated
+  /plans/{plan_id}/export.ics:
+    get:
+      summary: Export study plan as RFC 5545 .ics calendar file
+      parameters:
+        - name: plan_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Calendar file
+  /tutor/conversations/{conv_id}/messages:
+    post:
+      summary: Ask grounded AI Tutor with page citations and insufficient-evidence guard
+      parameters:
+        - name: conv_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Tutor reply with citations
+  /workflows/run:
+    post:
+      summary: Trigger Central Learning Orchestrator multi-step workflow
+      responses:
+        "200":
+          description: Workflow execution result and step trace

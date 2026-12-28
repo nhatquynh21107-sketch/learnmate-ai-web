@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://learnmate.ai/contracts/common.schema.json",
+  "title": "Common API Contracts",
+  "$defs": {
+    "UUID": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "Meta": {
+      "type": "object",
+      "required": ["request_id", "timestamp"],
+      "properties": {
+        "request_id": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ErrorDetail": {
+      "type": "object",
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "retryable": { "type": "boolean" },
+        "details": { "type": "object" }
+      }
+    },
+    "Citation": {
+      "type": "object",
+      "required": ["material_id", "file_name", "chunk_id", "page_number"],
+      "properties": {
+        "material_id": { "$ref": "#/$defs/UUID" },
+        "file_name": { "type": "string" },
+        "chunk_id": { "$ref": "#/$defs/UUID" },
+        "page_number": { "type": "integer", "minimum": 1 },
+        "excerpt": { "type": "string" }
+      }
+    }
+  }
+}

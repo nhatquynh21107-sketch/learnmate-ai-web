@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://learnmate.ai/contracts/study-plan.schema.json",
+  "title": "Study Plan & Study Task Contracts",
+  "type": "object",
+  "required": ["id", "subject_id", "version_number", "status", "trigger_reason", "tasks"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "subject_id": { "type": "string", "format": "uuid" },
+    "version_number": { "type": "integer", "minimum": 1 },
+    "status": { "type": "string", "enum": ["draft_proposed", "active", "superseded", "rejected", "archived"] },
+    "trigger_reason": { "type": "string" },
+    "rationale_summary": { "type": ["string", "null"] },
+    "capacity_warning": { "type": "boolean" },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "task_type", "scheduled_start", "scheduled_end", "duration_minutes", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "topic_id": { "type": ["string", "null"] },
+          "title": { "type": "string" },
+          "task_type": { "type": "string", "enum": ["read_summary", "take_quiz", "tutor_review", "review_mistakes"] },
+          "scheduled_start": { "type": "string", "format": "date-time" },
+          "scheduled_end": { "type": "string", "format": "date-time" },
+          "duration_minutes": { "type": "integer", "minimum": 15, "maximum": 240 },
+          "priority_score": { "type": "number" },
+          "priority_reason": { "type": ["string", "null"] },
+          "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "missed", "skipped"] }
+        }
+      }
+    }
+  }
+}

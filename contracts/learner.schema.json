@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://learnmate.ai/contracts/learner.schema.json",
+  "title": "Learner Profile & Mastery Contracts",
+  "type": "object",
+  "required": ["user_id", "preferred_language", "daily_study_minutes", "onboarding_completed"],
+  "properties": {
+    "user_id": { "type": "string", "format": "uuid" },
+    "major": { "type": ["string", "null"] },
+    "academic_year": { "type": ["integer", "null"], "minimum": 1, "maximum": 8 },
+    "preferred_language": { "type": "string", "enum": ["vi", "en"] },
+    "daily_study_minutes": { "type": "integer", "minimum": 30, "maximum": 600 },
+    "weekly_availability": { "type": "object" },
+    "onboarding_completed": { "type": "boolean" },
+    "missing_fields": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://learnmate.ai/contracts/document.schema.json",
+  "title": "Document Intelligence Contracts",
+  "type": "object",
+  "required": ["id", "subject_id", "file_name", "processing_status", "processing_progress"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "subject_id": { "type": "string", "format": "uuid" },
+    "file_name": { "type": "string" },
+    "file_size_bytes": { "type": "integer", "minimum": 1 },
+    "page_count": { "type": ["integer", "null"], "minimum": 0 },
+    "processing_status": {
+      "type": "string",
+      "enum": ["uploaded", "extracting", "chunking", "embedding", "summarizing", "ready", "failed"]
+    },
+    "processing_progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "error_code": { "type": ["string", "null"] },
+    "error_message": { "type": ["string", "null"] }
+  }
+}

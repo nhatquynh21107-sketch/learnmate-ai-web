@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://learnmate.ai/contracts/assessment.schema.json",
+  "title": "Assessment & Attempt Contracts",
+  "type": "object",
+  "required": ["id", "subject_id", "title", "assessment_type", "question_count"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "subject_id": { "type": "string", "format": "uuid" },
+    "title": { "type": "string" },
+    "assessment_type": { "type": "string", "enum": ["diagnostic", "practice", "mini_test"] },
+    "question_count": { "type": "integer", "minimum": 1, "maximum": 50 },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "order_index", "question_text", "options"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "topic_id": { "type": ["string", "null"] },
+          "order_index": { "type": "integer", "minimum": 1 },
+          "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+          "question_text": { "type": "string" },
+          "options": {
+            "type": "object",
+            "required": ["A", "B", "C", "D"],
+            "properties": {
+              "A": { "type": "string" },
+              "B": { "type": "string" },
+              "C": { "type": "string" },
+              "D": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

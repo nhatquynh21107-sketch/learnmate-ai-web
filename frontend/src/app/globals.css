@@ -1,0 +1,194 @@
+@import "tailwindcss";
+
+:root {
+  --lm-canvas: #f4f7fc;
+  --lm-surface: #ffffff;
+  --lm-border: #e4ecf7;
+  --lm-navy: #0d2357;
+  --lm-primary: #2557e5;
+  --lm-radius: 18px;
+}
+
+body {
+  background-color: var(--lm-canvas);
+  color: #334155;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes auroraDrift {
+  0% {
+    transform: translate(0%, 0%) scale(1);
+  }
+  33% {
+    transform: translate(6%, -8%) scale(1.08);
+  }
+  66% {
+    transform: translate(-5%, 5%) scale(0.96);
+  }
+  100% {
+    transform: translate(0%, 0%) scale(1);
+  }
+}
+
+.aurora-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(130deg, #0b2569 0%, #1743b8 48%, #3b28a8 100%);
+  box-shadow: 0 18px 40px -14px rgba(23, 67, 184, 0.45);
+}
+
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(56px);
+  pointer-events: none;
+  opacity: 0.65;
+  animation: auroraDrift 11s ease-in-out infinite;
+}
+
+.aurora-blob-1 {
+  width: 320px;
+  height: 320px;
+  top: -110px;
+  right: 12%;
+  background: #38bdf8;
+}
+
+.aurora-blob-2 {
+  width: 300px;
+  height: 300px;
+  bottom: -130px;
+  left: 26%;
+  background: #a855f7;
+  animation-delay: -3.5s;
+}
+
+.aurora-blob-3 {
+  width: 240px;
+  height: 240px;
+  top: -60px;
+  left: -40px;
+  background: #22d3ee;
+  opacity: 0.4;
+  animation-delay: -7s;
+}
+
+.aurora-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at var(--hx, 70%) var(--hy, 30%),
+    rgba(125, 211, 252, 0.28),
+    rgba(192, 132, 252, 0.14) 40%,
+    transparent 72%
+  );
+}
+
+.glow-card {
+  position: relative;
+  background: var(--lm-surface);
+  border-radius: var(--lm-radius);
+  border: 1px solid var(--lm-border);
+  box-shadow: 0 2px 12px rgba(13, 35, 87, 0.04);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  overflow: hidden;
+}
+
+.glow-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    300px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(56, 189, 248, 0.16),
+    rgba(139, 92, 246, 0.12) 42%,
+    transparent 72%
+  );
+  transition: opacity 0.28s ease;
+  z-index: 0;
+}
+
+.glow-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(37, 87, 229, 0.7),
+    rgba(168, 85, 247, 0.65) 45%,
+    rgba(6, 182, 212, 0.5) 75%,
+    transparent 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 0.28s ease;
+  z-index: 2;
+}
+
+.glow-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -10px rgba(37, 87, 229, 0.16), 0 4px 12px rgba(124, 58, 237, 0.08);
+}
+
+.glow-card:hover::before,
+.glow-card:hover::after {
+  opacity: 1;
+}
+
+.glow-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.btn-aurora {
+  background: linear-gradient(120deg, #1e4ed8 0%, #4f46e5 50%, #0ea5e9 100%);
+  background-size: 200% 200%;
+  background-position: 0% 50%;
+  color: #ffffff;
+  transition: background-position 0.45s ease, transform 0.2s ease, box-shadow 0.25s ease;
+  box-shadow: 0 6px 18px -4px rgba(37, 87, 229, 0.45);
+}
+
+.btn-aurora:hover {
+  background-position: 100% 50%;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -4px rgba(79, 70, 229, 0.5);
+}
+
+.glass-metric {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 16px;
+}
+
+.nav-active {
+  background: linear-gradient(120deg, #1b4fd8 0%, #3b4ce8 100%);
+  color: #ffffff !important;
+  box-shadow: 0 8px 18px -6px rgba(27, 79, 216, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob {
+    animation: none;
+  }
+}
