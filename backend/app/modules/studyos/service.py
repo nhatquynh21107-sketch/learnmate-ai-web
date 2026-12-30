@@ -462,15 +462,21 @@ def analyze_exam_dna(
 
     fallback_weights = (
         [
-            {"topic": t.title, "weight_pct": round(100 / max(len(topics[:5]), 1), 1), "priority": "high" if i < 2 else "medium"}
+            {
+                "topic": t.title,
+                "question_count": 4 if i < 2 else 2,
+                "weight_pct": round(100 / max(len(topics[:5]), 1), 1),
+                "difficulty": "Khó" if i == 0 else ("Trung bình" if i < 3 else "Dễ"),
+                "priority": "high" if i < 2 else "medium",
+            }
             for i, t in enumerate(topics[:5])
         ]
         if topics
         else [
-            {"topic": f"Lý thuyết cốt lõi {subj.name}", "weight_pct": 35, "priority": "high"},
-            {"topic": "Bài tập vận dụng công thức", "weight_pct": 30, "priority": "high"},
-            {"topic": "Phân tích tình huống / So sánh", "weight_pct": 20, "priority": "medium"},
-            {"topic": "Câu hỏi bẫy & Ngoại lệ", "weight_pct": 15, "priority": "medium"},
+            {"topic": f"Lý thuyết cốt lõi {subj.name}", "question_count": 6, "weight_pct": 35, "difficulty": "Dễ", "priority": "high"},
+            {"topic": "Bài tập vận dụng công thức", "question_count": 5, "weight_pct": 30, "difficulty": "Trung bình", "priority": "high"},
+            {"topic": "Phân tích tình huống / So sánh", "question_count": 3, "weight_pct": 20, "difficulty": "Khó", "priority": "medium"},
+            {"topic": "Câu hỏi bẫy & Ngoại lệ", "question_count": 2, "weight_pct": 15, "difficulty": "Khó", "priority": "medium"},
         ]
     )
 
@@ -478,27 +484,29 @@ def analyze_exam_dna(
         "topic_weights": fallback_weights,
         "bloom_distribution": {"Nhớ": 20, "Hiểu": 30, "Vận dụng": 35, "Phân tích": 15},
         "question_patterns": [
-            "Câu hỏi trắc nghiệm phân biệt 2 khái niệm dễ nhầm lẫn trong cùng chương.",
-            "Bài toán thay đổi điều kiện biên đòi hỏi kiểm tra giả thiết trước khi tính.",
-            "Câu hỏi ứng dụng thực tế tổng hợp kiến thức từ 2 chương liên tiếp.",
+            "Từ khóa phủ định ('KHÔNG đúng', 'NGOẠI TRỪ') đảo ngược đáp án quen thuộc.",
+            "Bẫy đơn vị đo và điều kiện áp dụng công thức khi dữ kiện đầu vào bị thay đổi.",
+            "Đánh tráo khái niệm gần nghĩa giữa hai chương liên tiếp.",
         ],
         "study_recommendations": [
-            "Dành 60% thời gian ôn sâu 2 chủ đề chiếm tỷ trọng cao nhất trong ma trận đề.",
-            "Tạo bộ Flashcard FSRS-6 cho các định nghĩa/công thức dễ nhầm ở mức Nhớ & Hiểu.",
-            "Luyện đề bấm giờ để tránh mất điểm ở các câu bẫy điều kiện biên.",
+            "Dễ ăn điểm nhất: Nắm chắc nhóm Lý thuyết cốt lõi (~35% điểm) trước tiên để giữ sàn an toàn.",
+            "Quyết định điểm Giỏi/A: Luyện sâu Bài tập vận dụng & Phân tích tình huống (~50% điểm).",
+            "Chia thời gian phòng thi: 15 phút đầu giải nhanh câu Dễ/TB, 20 phút câu Vận dụng, 10 phút kiểm tra bẫy phủ định.",
+            "Lộ trình ôn 3 bước: (1) Đọc Tóm tắt + Che từ khóa → (2) Ôn Flashcard FSRS-6 → (3) Làm đề bấm giờ sát ma trận.",
         ],
     }
 
     ai_dna = llm_gateway.generate_json(
         system_prompt=(
-            "Bạn là chuyên gia phân tích cấu trúc đề thi đại học (Exam DNA). "
-            "Hãy phân tích văn bản đề thi / tài liệu môn học và trả về JSON:\n"
-            '{"topic_weights":[{"topic":"...","weight_pct":30,"priority":"high|medium|low"}],'
+            "Bạn là chuyên gia phân tích khảo thí và chiến lược ôn thi đại học. Viết tiếng Việt đầy đủ dấu, rõ ràng, không bịa nội dung ngoài nguồn. "
+            "Nếu đề mẫu không ghi rõ thang điểm từng câu, giả định điểm chia đều và ghi chú rõ. "
+            "Trả về JSON đúng cấu trúc 4 phần:\n"
+            '{"topic_weights":[{"topic":"Chủ đề/Chương","question_count":5,"weight_pct":30,"difficulty":"Dễ|Trung bình|Khó","priority":"high|medium|low"}],'
             '"bloom_distribution":{"Nhớ":20,"Hiểu":30,"Vận dụng":35,"Phân tích":15},'
-            '"question_patterns":["dạng câu hỏi 1","dạng 2","dạng 3"],'
-            '"study_recommendations":["chiến lược 1","chiến lược 2","chiến lược 3"]}.'
+            '"question_patterns":["3-5 kiểu gài bẫy thực tế trong đề (phủ định, đơn vị, điều kiện áp dụng...)"],'
+            '"study_recommendations":["Chỉ rõ phần dễ ăn điểm nhất","Chỉ rõ phần quyết định điểm giỏi","Cách chia thời gian làm bài tối ưu (phút/phần)","Lộ trình ôn tập 3 bước dựa trên ma trận đề"]}.'
         ),
-        user_prompt=f"Môn học: {subj.name}\nNguồn: {source_name}\nNội dung đề thi/tài liệu:\n{combined_input[:4000]}",
+        user_prompt=f"Môn học: {subj.name}\nNguồn: {source_name}\nNội dung đề mẫu/tài liệu:\n{combined_input[:4200]}",
         fallback=fallback_dna,
     )
 

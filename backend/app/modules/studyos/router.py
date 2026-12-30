@@ -369,6 +369,35 @@ def create_course_grade(
     return ok(serialize_grade(rec), request.state.request_id)
 
 
+@router.put("/gpa/grades/{grade_id}")
+def update_course_grade(
+    grade_id: str,
+    payload: CourseGradeCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rec = db.scalar(select(CourseGrade).where(CourseGrade.id == grade_id, CourseGrade.user_id == current_user.id))
+    if not rec:
+        raise AppError("ERR_GRADE_NOT_FOUND", "Không tìm thấy bản ghi điểm cần sửa.", status_code=404)
+    validate_weights(payload.w_attendance, payload.w_midterm, payload.w_final)
+    rec.semester = payload.semester.strip()
+    rec.course_code = payload.course_code.strip().upper()
+    rec.course_name = payload.course_name.strip()
+    rec.credits = payload.credits
+    rec.counts_toward_gpa = payload.counts_toward_gpa
+    rec.w_attendance = payload.w_attendance
+    rec.w_midterm = payload.w_midterm
+    rec.w_final = payload.w_final
+    rec.score_attendance = payload.score_attendance
+    rec.score_midterm = payload.score_midterm
+    rec.score_final = payload.score_final
+    rec.special_grade = payload.special_grade
+    db.commit()
+    db.refresh(rec)
+    return ok(serialize_grade(rec), request.state.request_id)
+
+
 @router.delete("/gpa/grades/{grade_id}")
 def delete_course_grade(
     grade_id: str,

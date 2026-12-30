@@ -3,6 +3,7 @@
 import { FormEvent, useRef, useState } from "react";
 import { CheckCircle2, Send, Sparkles, Wand2, X } from "lucide-react";
 import { AgentOrbProposal, apiRequest, streamAgentOrb } from "@/lib/api";
+import { MarkdownContent } from "@/components/studyos/MarkdownContent";
 
 interface OrbMessage {
   id: string;
@@ -23,10 +24,12 @@ export function AgentOrbDrawer({
   subjectId,
   subjectName,
   onMutated,
+  onNavigateTab,
 }: {
   subjectId: string;
   subjectName: string;
   onMutated: () => void;
+  onNavigateTab?: (tab: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<OrbMessage[]>([]);
@@ -100,6 +103,12 @@ export function AgentOrbDrawer({
       prev.map((m) => (m.id === msgId ? { ...m, proposalApplied: res.message } : m))
     );
     onMutated();
+    if (onNavigateTab) {
+      if (proposal.action === "build_graph") onNavigateTab("graph");
+      else if (proposal.action === "generate_flashcards" || proposal.action === "analyze_exam_dna") {
+        onNavigateTab("exam_fsrs");
+      }
+    }
   }
 
   function handleSubmit(e: FormEvent) {
@@ -178,13 +187,13 @@ export function AgentOrbDrawer({
               {messages.map((m) => (
                 <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"} gap-2`}>
                   <div
-                    className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                    className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       m.role === "user"
-                        ? "bg-[#e6c87a] text-[#111711] font-medium rounded-br-sm"
+                        ? "bg-[#e6c87a] text-[#111711] font-medium rounded-br-sm whitespace-pre-wrap"
                         : "bg-white/5 border border-white/10 text-stone-100 rounded-bl-sm"
                     }`}
                   >
-                    {m.content}
+                    {m.role === "assistant" ? <MarkdownContent content={m.content} /> : m.content}
                     {m.model && (
                       <div className="mt-2 pt-1.5 border-t border-white/10 text-[10px] text-stone-400 font-mono">
                         {m.model}
@@ -232,8 +241,8 @@ export function AgentOrbDrawer({
                     </div>
                   )}
                   {streamingText && (
-                    <div className="max-w-[88%] rounded-2xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-stone-100 whitespace-pre-wrap">
-                      {streamingText}
+                    <div className="max-w-[88%] rounded-2xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-stone-100">
+                      <MarkdownContent content={streamingText} />
                       <span className="inline-block w-1.5 h-4 bg-[#e6c87a] ml-1 animate-pulse align-middle" />
                     </div>
                   )}

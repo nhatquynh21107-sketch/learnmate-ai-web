@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertTriangle, GraduationCap, Plus, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, GraduationCap, Loader2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 
 interface GpaGradeRow {
@@ -58,8 +58,10 @@ interface GpaSummaryPayload {
 export function GpaFtu2Tab() {
   const [data, setData] = useState<GpaSummaryPayload | null>(null);
   const [targetScore, setTargetScore] = useState("8.5");
+  const [customGoal10, setCustomGoal10] = useState("9.0");
   const [semesterFilter, setSemesterFilter] = useState("ALL");
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -101,6 +103,24 @@ export function GpaFtu2Tab() {
     }
   }
 
+  function startEditGrade(row: GpaGradeRow) {
+    setEditingId(row.id);
+    setSemester(row.semester);
+    setCourseCode(row.course_code);
+    setCourseName(row.course_name);
+    setCredits(String(row.credits));
+    setWCc(String(row.w_attendance));
+    setWGk(String(row.w_midterm));
+    setWCk(String(row.w_final));
+    setCc(row.score_attendance !== null ? String(row.score_attendance) : "");
+    setGk(row.score_midterm !== null ? String(row.score_midterm) : "");
+    setCk(row.score_final !== null ? String(row.score_final) : "");
+    setCountsTowardGpa(row.counts_toward_gpa);
+    setSpecialGrade(row.special_grade || "");
+    setFormError(null);
+    setShowForm(true);
+  }
+
   async function handleAddGrade(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
@@ -113,23 +133,32 @@ export function GpaFtu2Tab() {
     }
     setSaving(true);
     try {
-      await apiRequest("/studyos/gpa/grades", {
-        method: "POST",
-        body: JSON.stringify({
-          semester: semester.trim(),
-          course_code: courseCode.trim().toUpperCase(),
-          course_name: courseName.trim(),
-          credits: parseInt(credits, 10) || 3,
-          counts_toward_gpa: countsTowardGpa,
-          w_attendance: w1,
-          w_midterm: w2,
-          w_final: w3,
-          score_attendance: cc.trim() === "" ? null : parseFloat(cc),
-          score_midterm: gk.trim() === "" ? null : parseFloat(gk),
-          score_final: ck.trim() === "" ? null : parseFloat(ck),
-          special_grade: specialGrade || null,
-        }),
-      });
+      const payload = {
+        semester: semester.trim(),
+        course_code: courseCode.trim().toUpperCase(),
+        course_name: courseName.trim(),
+        credits: parseInt(credits, 10) || 3,
+        counts_toward_gpa: countsTowardGpa,
+        w_attendance: w1,
+        w_midterm: w2,
+        w_final: w3,
+        score_attendance: cc.trim() === "" ? null : parseFloat(cc),
+        score_midterm: gk.trim() === "" ? null : parseFloat(gk),
+        score_final: ck.trim() === "" ? null : parseFloat(ck),
+        special_grade: specialGrade || null,
+      };
+      if (editingId) {
+        await apiRequest(`/studyos/gpa/grades/${editingId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiRequest("/studyos/gpa/grades", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      }
+      setEditingId(null);
       setCourseCode("");
       setCourseName("");
       setCc("");
@@ -219,17 +248,36 @@ export function GpaFtu2Tab() {
         </div>
 
         <div className="glass-panel rounded-3xl p-4">
-          <div className="text-xs text-stone-400">GPA tích lũy hệ 10</div>
+          <div className="flex items-center justify-between text-xs text-stone-400">
+            <span>GPA tích lũy hệ 10</span>
+            <label className="inline-flex items-center gap-1">
+              <span>Mục tiêu:</span>
+              <input
+                type="number"
+                step="0.1"
+                min={5}
+                max={10}
+                value={customGoal10}
+                onChange={(e) => setCustomGoal10(e.target.value)}
+                className="w-14 px-1.5 py-0.5 rounded-lg studyos-input text-xs font-mono font-bold text-[#e6c87a] text-center"
+              />
+            </label>
+          </div>
           <div className="flex items-baseline gap-2 mt-1">
             <span className="text-2xl font-extrabold font-mono text-stone-100">
               {(data?.kpis.cumulative_gpa_10 ?? 0).toFixed(2)}
             </span>
-            <span className="text-xs text-stone-400">/ Mục tiêu 9.0</span>
+            <span className="text-xs text-stone-400">/ {customGoal10 || "9.0"}</span>
           </div>
           <div className="w-full h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-emerald-400 to-[#e6c87a]"
-              style={{ width: `${Math.min(100, ((data?.kpis.cumulative_gpa_10 ?? 0) / 9.0) * 100)}%` }}
+              style={{
+                width: `${Math.min(
+                  100,
+                  ((data?.kpis.cumulative_gpa_10 ?? 0) / Math.max(1, parseFloat(customGoal10) || 9.0)) * 100
+                )}%`,
+              }}
             />
           </div>
         </div>
@@ -287,9 +335,23 @@ export function GpaFtu2Tab() {
           {formError && <div className="col-span-full text-red-300 font-semibold">{formError}</div>}
 
           <div className="col-span-full flex justify-end gap-2">
-            <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 rounded-xl border border-white/15 text-stone-300 cursor-pointer">Hủy</button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl btn-aurora cursor-pointer disabled:opacity-60">
-              {saving ? "Đang lưu..." : "Lưu học phần"}
+            <button
+              type="button"
+              onClick={() => {
+                setShowForm(false);
+                setEditingId(null);
+              }}
+              className="px-4 py-2 rounded-xl border border-white/15 text-stone-300 cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-xl btn-aurora inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {saving ? "Đang lưu..." : editingId ? "Cập nhật điểm" : "Lưu học phần"}
             </button>
           </div>
         </form>
@@ -334,15 +396,32 @@ export function GpaFtu2Tab() {
               <h3 className="font-bold text-sm text-[#fff3cc]">Mô phỏng &ldquo;What-If&rdquo; — Điểm cuối kỳ tối thiểu</h3>
               <p className="text-xs text-stone-400">Ưu tiên các môn nhiều tín chỉ (3–4 TC) có điểm quá trình sát ngưỡng 8.5</p>
             </div>
-            <select
-              value={targetScore}
-              onChange={(e) => setTargetScore(e.target.value)}
-              className="px-3 py-1.5 rounded-xl studyos-input text-xs font-semibold"
-            >
-              <option value="8.5">Mục tiêu điểm A (≥ 8.5)</option>
-              <option value="7.0">Mục tiêu điểm B (≥ 7.0)</option>
-              <option value="9.0">Mục tiêu Xuất sắc (≥ 9.0)</option>
-            </select>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-stone-400">Mục tiêu tự nhập:</span>
+              <input
+                type="number"
+                step="0.1"
+                min={4.0}
+                max={10.0}
+                value={targetScore}
+                onChange={(e) => setTargetScore(e.target.value)}
+                className="w-16 px-2 py-1 rounded-xl studyos-input text-xs font-mono font-bold text-[#e6c87a] text-center"
+              />
+              {(["7.0", "8.5", "9.0"] as const).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setTargetScore(preset)}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-mono cursor-pointer ${
+                    targetScore === preset
+                      ? "bg-[#e6c87a] text-[#111711] font-bold"
+                      : "bg-white/8 text-stone-300 hover:bg-white/15"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
           </div>
 
           {!data || data.what_if.length === 0 ? (
@@ -409,7 +488,7 @@ export function GpaFtu2Tab() {
                 <th className="py-2 pr-3 text-center">Hệ 10</th>
                 <th className="py-2 pr-3 text-center">Điểm chữ</th>
                 <th className="py-2 pr-3">Trạng thái</th>
-                <th className="py-2 text-right">Xóa</th>
+                <th className="py-2 text-right">Sửa / Xóa</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -448,10 +527,19 @@ export function GpaFtu2Tab() {
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200">Đạt</span>
                       )}
                     </td>
-                    <td className="py-2.5 text-right">
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => startEditGrade(row)}
+                        title="Chỉnh sửa điểm trực tiếp"
+                        className="p-1.5 rounded-lg text-stone-300 hover:text-[#e6c87a] hover:bg-[#e6c87a]/15 cursor-pointer mr-1"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteGrade(row.id)}
+                        title="Xóa bản ghi"
                         className="p-1.5 rounded-lg text-stone-400 hover:text-red-300 hover:bg-red-500/15 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

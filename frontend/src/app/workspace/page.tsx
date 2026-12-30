@@ -37,6 +37,8 @@ import { JournalTab } from "@/components/studyos/JournalTab";
 import { AgentOrbDrawer } from "@/components/studyos/AgentOrbDrawer";
 import { RightFeatureDock } from "@/components/studyos/RightFeatureDock";
 import { GpaFtu2Tab } from "@/components/studyos/GpaFtu2Tab";
+import { MarkdownContent } from "@/components/studyos/MarkdownContent";
+import { StudyFlowPlanner } from "@/components/studyos/StudyFlowPlanner";
 
 interface SubjectSummary {
   id: string;
@@ -216,6 +218,17 @@ export default function WorkspacePage() {
   const [examQuestionCount, setExamQuestionCount] = useState(5);
   const [examMcqRatio, setExamMcqRatio] = useState(80);
   const [sampleExamName, setSampleExamName] = useState<string | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [selectedMaterialIds, setSelectedMaterialIds] = useState<string[]>([]);
+  const [generatingPlan, setGeneratingPlan] = useState(false);
+
+  function showToast(message: string) {
+    setToastMsg(message);
+    setTimeout(() => {
+      setToastMsg((curr) => (curr === message ? null : curr));
+    }, 2000);
+  }
   const [studySubtab, setStudySubtab] = useState<"docs" | "tutor" | "quiz">("docs");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -365,28 +378,48 @@ export default function WorkspacePage() {
     e.stopPropagation();
     if (!window.confirm(`Bạn có chắc chắn muốn xóa môn "${subjectName}" khỏi hồ sơ không?`)) return;
     setBannerError(null);
+    // Optimistically remove from UI immediately so "Không tìm thấy môn học" never flashes
+    const remaining = (profileData?.subjects || []).filter((s) => s.id !== subjectId);
+    const nextId = activeSubjectId === subjectId ? (remaining[0]?.id ?? null) : activeSubjectId;
+    if (profileData) {
+      setProfileData({ ...profileData, subjects: remaining });
+    }
+    setActiveSubjectId(nextId);
+    if (!nextId) {
+      setDashboard(null);
+      setMaterials([]);
+      setSelectedMaterial(null);
+    }
+    showToast(`Đã xóa môn học "${subjectName}"`);
     try {
       await apiRequest(`/subjects/${subjectId}`, { method: "DELETE" });
-      setBannerInfo(`Đã xóa môn học "${subjectName}".`);
-      await refreshProfile(activeSubjectId === subjectId ? undefined : activeSubjectId || undefined);
-    } catch (err) {
-      setBannerError(err instanceof Error ? err.message : "Không thể xóa môn học.");
+      if (nextId) {
+        await loadSubjectDetails(nextId);
+      }
+    } catch {
+      // ignore if already deleted
     }
   }
 
   async function handleUploadPdf(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !activeSubjectId) return;
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length === 0 || !activeSubjectId) return;
     setUploadingPdf(true);
     setBannerError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      await apiRequest(`/subjects/${activeSubjectId}/materials`, {
-        method: "POST",
-        body: formData,
-      });
-      setBannerInfo(`Tài liệu "${file.name}" đã sẵn sàng để tóm tắt và luyện tập.`);
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append("file", file);
+        await apiRequest(`/subjects/${activeSubjectId}/materials`, {
+          method: "POST",
+          body: formData,
+        });
+      }
+      showToast(
+        files.length === 1
+          ? `Đã tải xong "${files[0].name}"`
+          : `Đã tải xong ${files.length} tài liệu PDF`
+      );
       await refreshProfile(activeSubjectId);
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : "Chưa xử lý được tệp này.");
@@ -501,16 +534,16 @@ export default function WorkspacePage() {
 
   async function handleGeneratePlan() {
     if (!activeSubjectId) return;
-    setBusyMessage("Đang sắp xếp lịch ôn tập theo khung giờ rảnh...");
+    setGeneratingPlan(true);
     setBannerError(null);
     try {
       await apiRequest(`/subjects/${activeSubjectId}/plans/generate`, { method: "POST" });
-      setBannerInfo("Đã tạo gợi ý lịch học mới. Hãy xem lại và xác nhận để áp dụng.");
+      showToast("Đã tạo gợi ý lịch học mới!");
       await loadSubjectDetails(activeSubjectId);
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : "Chưa thể tạo lịch học.");
     } finally {
-      setBusyMessage(null);
+      setGeneratingPlan(false);
     }
   }
 
@@ -572,11 +605,11 @@ export default function WorkspacePage() {
         />
       )}
 
-      {/* SIDEBAR — Canderes Frosted Dark Glass */}
+      {/* SIDEBAR — Canderes Frosted Dark Glass (Collapsible on Desktop & Mobile) */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 w-64 h-screen shrink-0 glass-panel border-r border-white/10 flex flex-col justify-between p-4 transition-transform lg:translate-x-0 ${
-          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen shrink-0 glass-panel border-r border-white/10 flex flex-col justify-between transition-all duration-200 ${
+          sidebarCollapsed ? "lg:w-0 lg:p-0 lg:overflow-hidden lg:border-0" : "w-64 p-4"
+        } ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
         <div className="space-y-5 overflow-y-auto">
           <div className="flex items-center justify-between px-2 pt-1">
@@ -716,17 +749,22 @@ export default function WorkspacePage() {
 
       {/* MAIN CONTENT */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="bg-white/85 backdrop-blur-md border-b border-[#e4ecf7] px-4 md:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 bg-[#0b120d]/90 backdrop-blur-xl border-b border-white/10 px-4 md:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-[#e4ecf7] bg-white text-slate-700"
+              type="button"
+              onClick={() => {
+                if (window.innerWidth < 1024) setMobileMenuOpen(true);
+                else setSidebarCollapsed((c) => !c);
+              }}
+              title="Thu gọn / Mở rộng thanh điều hướng"
+              className="p-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/12 text-stone-100 transition cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold text-[#0d2357]">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-extrabold text-stone-100">
                   {tab === "dashboard" && (uiLang === "en" ? "Learning Overview" : "Tổng quan học tập")}
                   {tab === "portfolio" && (uiLang === "en" ? "Subject Portfolio" : "Hồ sơ môn học")}
                   {tab === "study" && (uiLang === "en" ? "Study & Practice" : "Học & Luyện tập")}
@@ -737,13 +775,13 @@ export default function WorkspacePage() {
                   {tab === "planner" && (uiLang === "en" ? "Study Plan & Progress" : "Kế hoạch & Tiến độ")}
                 </h1>
                 {activeSubject && (
-                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#eef4ff] text-[#2557e5]">
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#e6c87a]/20 border border-[#e6c87a]/40 text-[#fff3cc]">
                     {activeSubject.name}
                   </span>
                 )}
               </div>
               {activeSubject && (
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-stone-300 mt-0.5">
                   Mục tiêu {activeSubject.target_score ?? "—"}/{activeSubject.score_scale}
                   {activeSubject.days_until_exam !== null &&
                     ` • Còn ${activeSubject.days_until_exam} ngày đến kỳ thi`}
@@ -753,11 +791,12 @@ export default function WorkspacePage() {
           </div>
 
           <button
+            type="button"
             onClick={() => {
               setTab("portfolio");
               setShowAddSubject(true);
             }}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl border border-[#e4ecf7] bg-white hover:bg-[#f4f7fc] text-[#0d2357] transition"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/15 text-stone-100 transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             Thêm môn học
@@ -1259,6 +1298,7 @@ export default function WorkspacePage() {
                         <input
                           type="file"
                           accept="application/pdf"
+                          multiple
                           disabled={uploadingPdf}
                           className="hidden"
                           onChange={handleUploadPdf}
@@ -1274,6 +1314,8 @@ export default function WorkspacePage() {
                       <div className="space-y-2 text-xs">
                         {materials.map((m) => {
                           const isSel = selectedMaterial?.id === m.id;
+                          const isChecked =
+                            selectedMaterialIds.length === 0 || selectedMaterialIds.includes(m.id);
                           return (
                             <div
                               key={m.id}
@@ -1287,9 +1329,26 @@ export default function WorkspacePage() {
                                   : "bg-white/5 border-white/10 hover:border-white/25 text-stone-200"
                               }`}
                             >
-                              <div className="min-w-0">
-                                <div className="font-bold truncate">{m.file_name}</div>
-                                <div className="text-[11px] text-stone-400 mt-0.5">{m.page_count} trang</div>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onClick={(ev) => ev.stopPropagation()}
+                                  onChange={(ev) => {
+                                    const checked = ev.target.checked;
+                                    setSelectedMaterialIds((prev) => {
+                                      const base = prev.length === 0 ? materials.map((x) => x.id) : prev;
+                                      return checked
+                                        ? Array.from(new Set([...base, m.id]))
+                                        : base.filter((id) => id !== m.id);
+                                    });
+                                  }}
+                                  className="accent-[#e6c87a] shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-bold truncate">{m.file_name}</div>
+                                  <div className="text-[11px] text-stone-400 mt-0.5">{m.page_count} trang</div>
+                                </div>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200">
@@ -1459,7 +1518,7 @@ export default function WorkspacePage() {
                                     : "bg-white/5 border border-white/10 text-stone-200 rounded-bl-sm"
                                 }`}
                               >
-                                {msg.content}
+                                {msg.role === "assistant" ? <MarkdownContent content={msg.content} /> : msg.content}
                               </div>
                             </div>
                           ))}
@@ -1499,6 +1558,45 @@ export default function WorkspacePage() {
                           Gửi
                         </button>
                       </form>
+                    </GlowCard>
+
+                    {/* NOTEBOOKLM STUDIO QUICK ACTIONS (MINDMAP / FLASHCARDS / EXAM DNA / QUIZ) */}
+                    <GlowCard className="p-4 space-y-3">
+                      <div className="text-xs font-bold text-stone-200">Studio Học tập nhanh (Liên kết trực tiếp từ tài liệu)</div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setTab("graph")}
+                          className="p-3 rounded-2xl bg-sky-500/12 border border-sky-400/25 hover:border-sky-300 text-left space-y-1 cursor-pointer transition"
+                        >
+                          <Network className="w-4 h-4 text-sky-300" />
+                          <div className="font-semibold text-sky-100">Mindmap &amp; Bài giảng</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTab("exam_fsrs")}
+                          className="p-3 rounded-2xl bg-emerald-500/12 border border-emerald-400/25 hover:border-emerald-300 text-left space-y-1 cursor-pointer transition"
+                        >
+                          <Dna className="w-4 h-4 text-emerald-300" />
+                          <div className="font-semibold text-emerald-100">Flashcards FSRS-6</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStudySubtab("quiz")}
+                          className="p-3 rounded-2xl bg-amber-500/12 border border-amber-400/25 hover:border-amber-300 text-left space-y-1 cursor-pointer transition"
+                        >
+                          <Sparkles className="w-4 h-4 text-amber-300" />
+                          <div className="font-semibold text-amber-100">Tạo đề kiểm tra</div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTab("gpa")}
+                          className="p-3 rounded-2xl bg-purple-500/12 border border-purple-400/25 hover:border-purple-300 text-left space-y-1 cursor-pointer transition"
+                        >
+                          <GraduationCap className="w-4 h-4 text-purple-300" />
+                          <div className="font-semibold text-purple-100">Mô phỏng GPA</div>
+                        </button>
+                      </div>
                     </GlowCard>
                   </div>
                 </div>
@@ -1560,7 +1658,7 @@ export default function WorkspacePage() {
                                 Kiến thức tổng quát • Ngoài tài liệu đã tải lên
                               </div>
                             )}
-                            <p>{msg.content}</p>
+                            {msg.role === "assistant" ? <MarkdownContent content={msg.content} /> : <p>{msg.content}</p>}
                             {msg.citations?.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 pt-1">
                                 {msg.citations.map((c, i) => (
@@ -1788,42 +1886,50 @@ export default function WorkspacePage() {
             </div>
           )}
 
-          {/* ==================== VIEW 4: PLANNER & PROGRESS ==================== */}
+          {/* ==================== VIEW 4: PLANNER & PROGRESS (STUDYFLOW WEEKLY GRID) ==================== */}
           {tab === "planner" && activeSubject && (
             <div className="space-y-5">
               {plansData.draft_proposal && (
-                <GlowCard
-                  className="p-5 border-purple-200 space-y-3"
-                  style={{ background: "linear-gradient(135deg, #faf8ff 0%, #f3efff 100%)" }}
-                >
+                <GlowCard className="p-5 border border-[#e6c87a]/40 bg-[#e6c87a]/10 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-bold text-sm text-purple-950">Gợi ý điều chỉnh lịch học</div>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-200 text-purple-900 font-semibold">
+                    <div className="font-bold text-sm text-[#fff3cc]">Gợi ý điều chỉnh lịch học từ AI</div>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-[#e6c87a]/20 text-[#fff3cc] font-semibold">
                       Chờ bạn xác nhận
                     </span>
                   </div>
-                  <p className="text-xs text-purple-950 leading-relaxed">
+                  <p className="text-xs text-stone-200 leading-relaxed">
                     {plansData.draft_proposal.rationale_summary}
                   </p>
-                  <p className="text-xs text-purple-800">
+                  <p className="text-xs text-stone-400">
                     Lịch hiện tại sẽ không bị thay đổi cho đến khi bạn đồng ý áp dụng.
                   </p>
                   <div className="flex flex-wrap gap-2.5 pt-1">
                     <button
                       onClick={() => handlePlanDecision(plansData.draft_proposal!.id, true)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700"
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-[#09120c] bg-emerald-400 hover:bg-emerald-300 cursor-pointer"
                     >
                       Áp dụng lịch mới
                     </button>
                     <button
                       onClick={() => handlePlanDecision(plansData.draft_proposal!.id, false)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-300"
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-stone-200 bg-white/10 border border-white/15 cursor-pointer"
                     >
                       Giữ lịch hiện tại
                     </button>
                   </div>
                 </GlowCard>
               )}
+
+              <StudyFlowPlanner
+                subjectName={activeSubject.name}
+                daysUntilExam={activeSubject.days_until_exam}
+                weakestTopicTitle={weakestTopic?.title}
+                tasks={plansData.active_plan?.tasks || []}
+                icsUrl={plansData.active_plan ? getIcsDownloadUrl(plansData.active_plan.id) : null}
+                generating={generatingPlan}
+                onGenerate={handleGeneratePlan}
+                onToggleTask={handleToggleTask}
+              />
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <GlowCard className="lg:col-span-6 p-5 space-y-4">
@@ -1965,7 +2071,16 @@ export default function WorkspacePage() {
           subjectId={activeSubject.id}
           subjectName={activeSubject.name}
           onMutated={() => setStudyosRefresh((n) => n + 1)}
+          onNavigateTab={(t) => setTab(t as typeof tab)}
         />
+      )}
+
+      {/* 2-Second Corner Toast Notification */}
+      {toastMsg && (
+        <div className="fixed top-5 right-5 z-50 px-4 py-2.5 rounded-2xl glass-panel border border-emerald-400/45 bg-[#0f1f16]/95 text-emerald-200 text-xs font-semibold shadow-2xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
       )}
     </div>
   );

@@ -1,13 +1,19 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Brain, Dna, Plus, RotateCw, Sparkles } from "lucide-react";
+import { Brain, Dna, Loader2, Plus, RotateCw, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 
 interface ExamDnaProfile {
   id: string;
   source_name: string;
-  topic_weights: Array<{ topic: string; weight_pct: number; priority: string }>;
+  topic_weights: Array<{
+    topic: string;
+    question_count?: number;
+    weight_pct: number;
+    difficulty?: string;
+    priority: string;
+  }>;
   bloom_distribution: Record<string, number>;
   question_patterns: string[];
   study_recommendations: string[];
@@ -203,8 +209,8 @@ export function ExamDnaFlashcardsTab({
               disabled={analyzingDna}
               className="w-full py-2.5 rounded-2xl btn-aurora text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <Sparkles className="w-4 h-4" />
-              {analyzingDna ? "Đang giải mã Exam DNA..." : "Phân tích Exam DNA"}
+              {analyzingDna ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {analyzingDna ? "Đang giải mã Ma trận & Bẫy đề thi..." : "Phân tích Exam DNA (4 phần)"}
             </button>
           </form>
 
@@ -221,39 +227,53 @@ export function ExamDnaFlashcardsTab({
                     <span className="text-[11px] font-mono text-stone-400">{dna.created_at.slice(0, 10)}</span>
                   </div>
 
-                  <div className="space-y-2.5">
-                    <div className="text-xs font-semibold text-stone-300">Trọng số chủ đề trong đề thi</div>
-                    {dna.topic_weights.map((tw, i) => (
-                      <div key={i} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-medium text-stone-200">{tw.topic}</span>
-                          <span className="font-mono font-semibold text-[#e6c87a]">{tw.weight_pct}%</span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#4a7c59] to-[#e6c87a]"
-                            style={{ width: `${Math.min(100, tw.weight_pct)}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+                  {/* 1. MA TRẬN ĐỀ THI (Dạng bảng) */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold text-[#e6c87a]">1. MA TRẬN ĐỀ THI (Chủ đề • Số câu • Tỷ trọng • Mức độ)</div>
+                    <div className="overflow-x-auto rounded-2xl border border-white/10 bg-black/30">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-white/10 text-stone-400">
+                            <th className="py-2 px-3">Chủ đề / Chương</th>
+                            <th className="py-2 px-3 text-center">Số câu</th>
+                            <th className="py-2 px-3 text-center">Tỷ trọng</th>
+                            <th className="py-2 px-3 text-center">Mức độ</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {dna.topic_weights.map((tw, i) => (
+                            <tr key={i}>
+                              <td className="py-2 px-3 font-medium text-stone-100">{tw.topic}</td>
+                              <td className="py-2 px-3 text-center font-mono text-stone-300">{tw.question_count ?? "—"}</td>
+                              <td className="py-2 px-3 text-center font-mono font-bold text-[#e6c87a]">{tw.weight_pct}%</td>
+                              <td className="py-2 px-3 text-center">
+                                <span className="px-2 py-0.5 rounded-full text-[11px] bg-white/10 text-stone-200">
+                                  {tw.difficulty || (tw.priority === "high" ? "Khó" : "Trung bình")}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
-                  <div>
-                    <div className="text-xs font-semibold text-stone-300 mb-2">Phân bổ thang tư duy Bloom</div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {Object.entries(dna.bloom_distribution).map(([level, pct]) => (
-                        <div key={level} className="rounded-2xl bg-black/30 border border-white/10 p-2.5 text-center">
-                          <div className="text-[11px] text-stone-400">{level}</div>
-                          <div className="text-base font-mono font-bold text-[#e6c87a]">{pct}%</div>
-                        </div>
+                  {/* 2. TRỌNG TÂM CẦN CÀY */}
+                  <div className="rounded-2xl bg-sky-500/10 border border-sky-400/25 p-3.5 space-y-1.5">
+                    <div className="text-xs font-bold text-sky-200">2. TRỌNG TÂM CẦN CÀY (Top 3 phần quyết định điểm số)</div>
+                    <div className="flex flex-wrap gap-2">
+                      {dna.topic_weights.slice(0, 3).map((tw, i) => (
+                        <span key={i} className="px-2.5 py-1 rounded-xl bg-black/35 border border-sky-400/25 text-xs text-stone-100">
+                          #{i + 1} <strong>{tw.topic}</strong> ({tw.weight_pct}%)
+                        </span>
                       ))}
                     </div>
                   </div>
 
+                  {/* 3 & 4: CẢNH BÁO BẪY & TIPS PHÒNG THI */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                     <div className="rounded-2xl bg-amber-500/10 border border-amber-400/25 p-3.5 space-y-1.5">
-                      <div className="text-xs font-bold text-amber-200">Dạng câu hỏi & Bẫy hay gặp</div>
+                      <div className="text-xs font-bold text-amber-200">3. CẢNH BÁO BẪY THƯỜNG GẶP</div>
                       <ul className="text-xs text-amber-100/85 space-y-1 list-disc pl-4">
                         {dna.question_patterns.map((p, i) => (
                           <li key={i}>{p}</li>
@@ -261,7 +281,7 @@ export function ExamDnaFlashcardsTab({
                       </ul>
                     </div>
                     <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/25 p-3.5 space-y-1.5">
-                      <div className="text-xs font-bold text-emerald-200">Chiến lược ôn tập đề xuất</div>
+                      <div className="text-xs font-bold text-emerald-200">4. TIPS ÔN &amp; CHIẾN THUẬT PHÒNG THI</div>
                       <ul className="text-xs text-emerald-100/85 space-y-1 list-disc pl-4">
                         {dna.study_recommendations.map((r, i) => (
                           <li key={i}>{r}</li>
