@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { BookOpen, CheckCircle2, Network, RefreshCw, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { VisualMindMap } from "./VisualMindMap";
 
 interface GraphNode {
   id: string;
@@ -370,14 +371,11 @@ export function KnowledgeGraphTab({
                       </ul>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-bold uppercase tracking-wide text-[#e6c87a]">
-                        2. Sơ đồ tư duy (Mermaid)
-                      </div>
-                      <pre className="text-[11px] bg-black/50 text-emerald-300 border border-white/10 p-3 rounded-2xl overflow-x-auto font-mono">
-                        {lesson.mermaid_diagram}
-                      </pre>
-                    </div>
+                    <VisualMindMap
+                      mermaidCode={lesson.mermaid_diagram}
+                      conceptTitle={lesson.title || selectedNode.title}
+                      keyPoints={lesson.key_points || []}
+                    />
 
                     <div className="space-y-3">
                       <div className="text-xs font-bold uppercase tracking-wide text-[#e6c87a]">
