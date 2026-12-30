@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BookOpen, CheckCircle2, Network, RefreshCw, Sparkles } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import { VisualMindMap } from "./VisualMindMap";
+import { MarkdownContent } from "./MarkdownContent";
 
 interface GraphNode {
   id: string;
@@ -358,14 +359,16 @@ export function KnowledgeGraphTab({
                       <div className="text-xs font-bold uppercase tracking-wide text-[#e6c87a]">
                         1. Tóm tắt trọng tâm
                       </div>
-                      <div className="text-xs text-stone-200 whitespace-pre-wrap leading-relaxed bg-black/30 p-3.5 rounded-2xl border border-white/10">
-                        {lesson.summary_md}
+                      <div className="text-xs text-stone-200 leading-relaxed bg-black/30 p-3.5 rounded-2xl border border-white/10">
+                        <MarkdownContent content={lesson.summary_md} />
                       </div>
                       <ul className="space-y-1.5 text-xs text-stone-300">
                         {lesson.key_points.map((kp, i) => (
                           <li key={i} className="flex items-start gap-1.5">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                            <span>{kp}</span>
+                            <span>
+                              <MarkdownContent content={kp} inline />
+                            </span>
                           </li>
                         ))}
                       </ul>
@@ -386,7 +389,7 @@ export function KnowledgeGraphTab({
                         return (
                           <div key={q.id} className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-2">
                             <div className="text-xs font-semibold text-stone-100">
-                              Câu {idx + 1}: {q.question}
+                              Câu {idx + 1}: <MarkdownContent content={q.question} inline />
                             </div>
                             <div className="grid grid-cols-1 gap-1.5">
                               {Object.entries(q.options).map(([key, val]) => {
@@ -403,7 +406,7 @@ export function KnowledgeGraphTab({
                                     }`}
                                   >
                                     <span className="font-bold mr-1.5">{key}.</span>
-                                    {val}
+                                    <MarkdownContent content={val} inline />
                                   </button>
                                 );
                               })}
@@ -417,7 +420,7 @@ export function KnowledgeGraphTab({
                                 }`}
                               >
                                 {detail.is_correct ? "Chính xác!" : `Đáp án đúng: ${detail.correct_option}.`}{" "}
-                                {detail.explanation}
+                                <MarkdownContent content={detail.explanation} inline />
                               </div>
                             )}
                           </div>

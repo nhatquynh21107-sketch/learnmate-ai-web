@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import io
 import json
 import math
 import time
+import xml.etree.ElementTree as ET
+import zipfile
 from datetime import datetime, timezone
 from typing import Any, Generator
 
+import pymupdf
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
@@ -449,6 +453,60 @@ def submit_lesson_quiz(db: Session, user_id: str, concept_id: str, answers: dict
 # ---------- 3. EXAM DNA ANALYZER ----------
 
 
+def extract_text_from_exam_file(file_name: str, content_bytes: bytes) -> str:
+    """Extract clean text from an uploaded past exam file (PDF, DOCX, TXT, MD)."""
+    if not content_bytes:
+        raise AppError("ERR_VALIDATION_FAILED", "Tệp đề thi tải lên đang trống.", status_code=422)
+    if len(content_bytes) > 20 * 1024 * 1024:
+        raise AppError("ERR_DOC_TOO_LARGE", "Tệp vượt quá giới hạn 20 MB.", status_code=413)
+
+    lower_name = (file_name or "").lower().strip()
+    extracted = ""
+
+    if lower_name.endswith(".pdf") or content_bytes.startswith(b"%PDF-"):
+        try:
+            doc = pymupdf.open(stream=content_bytes, filetype="pdf")
+            pages = [(page.get_text("text") or "").strip() for page in doc]
+            doc.close()
+            extracted = "\n\n".join(p for p in pages if p)
+        except Exception as exc:
+            raise AppError("ERR_DOC_PARSE_FAILED", f"Không thể đọc tệp PDF này: {exc}", status_code=422)
+    elif lower_name.endswith(".docx"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(content_bytes)) as zf:
+                xml_bytes = zf.read("word/document.xml")
+            root = ET.fromstring(xml_bytes)
+            paragraphs: list[str] = []
+            for p in root.iter():
+                if p.tag.endswith("}p") or p.tag == "p":
+                    texts = [t.text for t in p.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text]
+                    if texts:
+                        paragraphs.append("".join(texts))
+            extracted = "\n".join(paragraphs)
+        except Exception as exc:
+            raise AppError("ERR_DOC_PARSE_FAILED", f"Không thể đọc tệp Word (.docx) này: {exc}", status_code=422)
+    elif lower_name.endswith((".txt", ".md", ".csv")):
+        try:
+            extracted = content_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            extracted = content_bytes.decode("latin-1", errors="ignore")
+    else:
+        raise AppError(
+            "ERR_DOC_UNSUPPORTED_TYPE",
+            "Định dạng chưa hỗ trợ. Vui lòng tải lên tệp PDF, DOCX hoặc TXT.",
+            status_code=415,
+        )
+
+    cleaned = extracted.strip()
+    if len(cleaned) < 20:
+        raise AppError(
+            "ERR_DOC_EMPTY_TEXT",
+            "Không trích xuất được đủ văn bản từ tệp đề thi (có thể là ảnh scan). Hãy dùng tệp PDF/DOCX dạng văn bản hoặc dán nội dung trực tiếp.",
+            status_code=422,
+        )
+    return cleaned
+
+
 def analyze_exam_dna(
     db: Session,
     user_id: str,
@@ -506,7 +564,7 @@ def analyze_exam_dna(
             '"question_patterns":["3-5 kiểu gài bẫy thực tế trong đề (phủ định, đơn vị, điều kiện áp dụng...)"],'
             '"study_recommendations":["Chỉ rõ phần dễ ăn điểm nhất","Chỉ rõ phần quyết định điểm giỏi","Cách chia thời gian làm bài tối ưu (phút/phần)","Lộ trình ôn tập 3 bước dựa trên ma trận đề"]}.'
         ),
-        user_prompt=f"Môn học: {subj.name}\nNguồn: {source_name}\nNội dung đề mẫu/tài liệu:\n{combined_input[:4200]}",
+        user_prompt=f"Môn học: {subj.name}\nNguồn: {source_name}\nNội dung đề mẫu/tài liệu:\n{combined_input[:12000]}",
         fallback=fallback_dna,
     )
 
@@ -774,6 +832,7 @@ def stream_agent_orb(
             "Bạn là người bạn đồng hành học tập cá nhân hóa trong LearnMate AI, nói chuyện tự nhiên, gần gũi, khích lệ và rõ ràng như một trợ giảng/bạn học giỏi ở đại học. "
             "Tuyệt đối tránh văn phong khô khan, máy móc hoặc nhắc đến thuật ngữ kỹ thuật như RAG, chunk, embedding, prompt, vector. "
             "Trả lời có cấu trúc dễ quét mắt (ý chính ngắn gọn, in đậm từ khóa quan trọng, ví dụ dễ hiểu). "
+            "Mọi công thức toán học, thống kê, kinh tế lượng, vật lý hay ký hiệu biến số PHẢI viết bằng LaTeX chuẩn: công thức trong dòng đặt trong $...$, công thức độc lập đặt trong $$...$$. "
             "Bám sát tài liệu môn học nếu có; nếu câu hỏi mở rộng ngoài tài liệu, hãy giải thích rõ ràng và tự nhiên."
         ),
         user_prompt=(

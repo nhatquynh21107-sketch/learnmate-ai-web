@@ -1413,7 +1413,7 @@ export default function WorkspacePage() {
                         <div className="space-y-3 text-xs leading-relaxed">
                           <div className="rounded-2xl bg-[#e6c87a]/12 border border-[#e6c87a]/35 p-3.5 text-stone-100">
                             <span className="font-bold text-[#fff3cc] mr-1.5">⚡ TL;DR:</span>
-                            {selectedMaterial.summary.overview}
+                            <MarkdownContent content={selectedMaterial.summary.overview} inline />
                           </div>
 
                           <div className="space-y-2.5">
@@ -1470,7 +1470,7 @@ export default function WorkspacePage() {
                                           className={blurSummary ? "blur-kw" : ""}
                                           onClick={(ev) => ev.currentTarget.classList.toggle("revealed")}
                                         >
-                                          {kp}
+                                          <MarkdownContent content={kp} inline />
                                         </span>
                                       </li>
                                     ))}
@@ -1781,7 +1781,7 @@ export default function WorkspacePage() {
                       {activeAssessment.questions.map((q) => (
                         <div key={q.id} className="space-y-2.5 pb-4 border-b border-[#e4ecf7] last:border-0">
                           <p className="text-sm font-semibold text-[#0d2357]">
-                            Câu {q.order_index}. {q.question_text}
+                            Câu {q.order_index}. <MarkdownContent content={q.question_text} inline />
                           </p>
                           <div className="grid grid-cols-1 gap-2 text-xs">
                             {(["A", "B", "C", "D"] as const).map((opt) => {
@@ -1800,7 +1800,9 @@ export default function WorkspacePage() {
                                   <span className="w-6 h-6 rounded-lg bg-[#f1f5fa] font-bold text-[#0d2357] flex items-center justify-center shrink-0">
                                     {opt}
                                   </span>
-                                  <span>{q.options[opt]}</span>
+                                  <span>
+                                    <MarkdownContent content={q.options[opt]} inline />
+                                  </span>
                                 </button>
                               );
                             })}
@@ -1845,14 +1847,16 @@ export default function WorkspacePage() {
                             }`}
                           >
                             <div className="font-bold text-slate-900">
-                              Câu {qr.order_index}. {qr.question_text}
+                              Câu {qr.order_index}. <MarkdownContent content={qr.question_text} inline />
                             </div>
                             <div className="font-semibold">
                               {qr.is_correct
                                 ? `Chính xác (Đáp án ${qr.correct_option}).`
                                 : `Chưa chính xác. Bạn chọn ${qr.selected_option || "bỏ trống"} • Đáp án đúng: ${qr.correct_option}.`}
                             </div>
-                            <p className="text-slate-700">{qr.explanation}</p>
+                            <div className="text-slate-700">
+                              <MarkdownContent content={qr.explanation} inline />
+                            </div>
                             {qr.citation.page_number && (
                               <div className="text-[#2557e5] font-medium">
                                 Tham khảo: {qr.citation.file_name}, trang {qr.citation.page_number}

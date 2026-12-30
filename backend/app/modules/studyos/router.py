@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import desc, func, select
@@ -37,6 +37,7 @@ from app.modules.studyos.service import (
     analyze_exam_dna,
     apply_hitl_proposal,
     build_knowledge_graph,
+    extract_text_from_exam_file,
     generate_flashcards_for_subject,
     get_or_generate_lesson,
     list_exam_dna,
@@ -167,6 +168,23 @@ def run_exam_dna(
     db: Session = Depends(get_db),
 ):
     data = analyze_exam_dna(db, current_user.id, subject_id, payload.source_name, payload.exam_text)
+    return ok(data, request.state.request_id)
+
+
+@router.post("/subjects/{subject_id}/exam-dna/analyze-file")
+async def run_exam_dna_from_file(
+    subject_id: str,
+    request: Request,
+    file: UploadFile = File(...),
+    source_name: str = Form(""),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    content = await file.read()
+    fname = file.filename or "exam_file.pdf"
+    extracted_text = extract_text_from_exam_file(fname, content)
+    label = source_name.strip() or fname.rsplit(".", 1)[0]
+    data = analyze_exam_dna(db, current_user.id, subject_id, label, extracted_text)
     return ok(data, request.state.request_id)
 
 

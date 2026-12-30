@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Brain, Dna, Loader2, Plus, RotateCw, Sparkles } from "lucide-react";
+import { Brain, Dna, FileText, FileUp, Loader2, Plus, RotateCw, Sparkles, X } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { MarkdownContent } from "@/components/studyos/MarkdownContent";
 
 interface ExamDnaProfile {
   id: string;
@@ -54,8 +55,11 @@ export function ExamDnaFlashcardsTab({
   }, [initialSubTab]);
 
   const [dnaList, setDnaList] = useState<ExamDnaProfile[]>([]);
+  const [dnaInputMode, setDnaInputMode] = useState<"file" | "paste">("file");
   const [dnaSource, setDnaSource] = useState(`Đề thi mẫu — ${subjectName}`);
   const [dnaText, setDnaText] = useState("");
+  const [dnaFile, setDnaFile] = useState<File | null>(null);
+  const [dnaError, setDnaError] = useState<string | null>(null);
   const [analyzingDna, setAnalyzingDna] = useState(false);
 
   const [cards, setCards] = useState<FlashcardItem[]>([]);
@@ -92,15 +96,37 @@ export function ExamDnaFlashcardsTab({
 
   async function handleAnalyzeDna(e: FormEvent) {
     e.preventDefault();
+    setDnaError(null);
     setAnalyzingDna(true);
     try {
-      await apiRequest(`/studyos/subjects/${subjectId}/exam-dna/analyze`, {
-        method: "POST",
-        body: JSON.stringify({ source_name: dnaSource, exam_text: dnaText }),
-      });
-      setDnaText("");
+      if (dnaInputMode === "file") {
+        if (!dnaFile) {
+          setDnaError("Vui lòng chọn tệp đề thi (PDF, DOCX hoặc TXT) trước khi phân tích.");
+          return;
+        }
+        const fd = new FormData();
+        fd.append("file", dnaFile);
+        fd.append("source_name", dnaSource.trim() || dnaFile.name.replace(/\.[^.]+$/, ""));
+        await apiRequest(`/studyos/subjects/${subjectId}/exam-dna/analyze-file`, {
+          method: "POST",
+          body: fd,
+        });
+        setDnaFile(null);
+      } else {
+        if (!dnaText.trim()) {
+          setDnaError("Vui lòng dán nội dung đề thi mẫu hoặc đề cương ôn tập để phân tích.");
+          return;
+        }
+        await apiRequest(`/studyos/subjects/${subjectId}/exam-dna/analyze`, {
+          method: "POST",
+          body: JSON.stringify({ source_name: dnaSource, exam_text: dnaText }),
+        });
+        setDnaText("");
+      }
       await loadAll();
       onMutated();
+    } catch (err) {
+      setDnaError(err instanceof Error ? err.message : "Không thể phân tích Exam DNA. Vui lòng thử lại.");
     } finally {
       setAnalyzingDna(false);
     }
@@ -186,9 +212,44 @@ export function ExamDnaFlashcardsTab({
             <div>
               <h3 className="font-bold text-stone-100">Phân tích Exam DNA mới</h3>
               <p className="text-xs text-stone-400 mt-0.5">
-                Dán nội dung đề thi các năm trước (hoặc để trống để AI phân tích trực tiếp từ tài liệu đã tải lên của môn {subjectName}).
+                Chọn tải file đề thi các năm trước hoặc dán trực tiếp nội dung câu hỏi để AI giải mã ma trận &amp; chiến lược ôn thi môn {subjectName}.
               </p>
             </div>
+
+            {/* 2 Input Modes: 1) Import File  2) Paste Text */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/40 border border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setDnaInputMode("file");
+                  setDnaError(null);
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  dnaInputMode === "file"
+                    ? "bg-[#e6c87a] text-[#111711] shadow"
+                    : "text-stone-300 hover:bg-white/5"
+                }`}
+              >
+                <FileUp className="w-3.5 h-3.5" />
+                1. Import file
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDnaInputMode("paste");
+                  setDnaError(null);
+                }}
+                className={`py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  dnaInputMode === "paste"
+                    ? "bg-[#e6c87a] text-[#111711] shadow"
+                    : "text-stone-300 hover:bg-white/5"
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                2. Paste text
+              </button>
+            </div>
+
             <div>
               <label className="block text-xs font-medium text-stone-300 mb-1">Tên bộ đề / Nguồn phân tích</label>
               <input
@@ -198,25 +259,87 @@ export function ExamDnaFlashcardsTab({
                 className="w-full px-3.5 py-2.5 rounded-xl studyos-input text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-stone-300 mb-1">
-                Nội dung đề thi mẫu (tùy chọn)
-              </label>
-              <textarea
-                rows={6}
-                value={dnaText}
-                onChange={(e) => setDnaText(e.target.value)}
-                placeholder="Dán các câu hỏi đề thi năm trước hoặc đề cương ôn tập vào đây..."
-                className="w-full px-3.5 py-2.5 rounded-xl studyos-input text-sm"
-              />
-            </div>
+
+            {dnaInputMode === "file" ? (
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-stone-300">
+                  Tải file đề thi mẫu (PDF, DOCX, TXT)
+                </label>
+                <label className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border border-dashed border-[#e6c87a]/40 bg-black/30 hover:bg-black/45 hover:border-[#e6c87a] transition cursor-pointer text-center">
+                  <div className="w-10 h-10 rounded-2xl bg-[#e6c87a]/15 text-[#e6c87a] flex items-center justify-center">
+                    <FileUp className="w-5 h-5" />
+                  </div>
+                  <div className="text-xs font-semibold text-stone-100">
+                    {dnaFile ? dnaFile.name : "Bấm để chọn file đề thi từ máy"}
+                  </div>
+                  <div className="text-[11px] text-stone-400">
+                    {dnaFile
+                      ? `${(dnaFile.size / 1024).toFixed(1)} KB • Sẵn sàng phân tích`
+                      : "Hỗ trợ .PDF, .DOCX, .TXT (tối đa 20 MB)"}
+                  </div>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                    className="hidden"
+                    onChange={(ev) => {
+                      const picked = ev.target.files?.[0] || null;
+                      setDnaFile(picked);
+                      setDnaError(null);
+                      if (picked) {
+                        setDnaSource(picked.name.replace(/\.[^.]+$/, ""));
+                      }
+                    }}
+                  />
+                </label>
+                {dnaFile && (
+                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/12 border border-emerald-400/30 text-xs text-emerald-200">
+                    <span className="truncate">{dnaFile.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setDnaFile(null)}
+                      className="text-stone-300 hover:text-white ml-2 cursor-pointer"
+                      title="Xóa file đã chọn"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-medium text-stone-300 mb-1">
+                  Dán nội dung đề thi mẫu / đề cương
+                </label>
+                <textarea
+                  rows={7}
+                  value={dnaText}
+                  onChange={(e) => {
+                    setDnaText(e.target.value);
+                    setDnaError(null);
+                  }}
+                  placeholder="Dán các câu hỏi đề thi năm trước hoặc đề cương ôn tập vào đây..."
+                  className="w-full px-3.5 py-2.5 rounded-xl studyos-input text-sm"
+                />
+              </div>
+            )}
+
+            {dnaError && (
+              <div className="px-3 py-2 rounded-xl bg-red-500/15 border border-red-400/35 text-xs text-red-200">
+                {dnaError}
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={analyzingDna}
               className="w-full py-2.5 rounded-2xl btn-aurora text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
               {analyzingDna ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {analyzingDna ? "Đang giải mã Ma trận & Bẫy đề thi..." : "Phân tích Exam DNA (4 phần)"}
+              {analyzingDna
+                ? "Đang giải mã Ma trận & Bẫy đề thi..."
+                : dnaInputMode === "file"
+                ? "Phân tích từ File đề thi"
+                : "Phân tích từ nội dung đã dán"}
             </button>
           </form>
 
@@ -282,7 +405,9 @@ export function ExamDnaFlashcardsTab({
                       <div className="text-xs font-bold text-amber-200">3. CẢNH BÁO BẪY THƯỜNG GẶP</div>
                       <ul className="text-xs text-amber-100/85 space-y-1 list-disc pl-4">
                         {dna.question_patterns.map((p, i) => (
-                          <li key={i}>{p}</li>
+                          <li key={i}>
+                            <MarkdownContent content={p} inline />
+                          </li>
                         ))}
                       </ul>
                     </div>
@@ -290,7 +415,9 @@ export function ExamDnaFlashcardsTab({
                       <div className="text-xs font-bold text-emerald-200">4. TIPS ÔN &amp; CHIẾN THUẬT PHÒNG THI</div>
                       <ul className="text-xs text-emerald-100/85 space-y-1 list-disc pl-4">
                         {dna.study_recommendations.map((r, i) => (
-                          <li key={i}>{r}</li>
+                          <li key={i}>
+                            <MarkdownContent content={r} inline />
+                          </li>
                         ))}
                       </ul>
                     </div>
@@ -387,9 +514,9 @@ export function ExamDnaFlashcardsTab({
                 </div>
 
                 <div className="py-6 text-center">
-                  <p className="text-lg font-semibold text-stone-100 leading-relaxed">
-                    {flipped ? activeCard.back : activeCard.front}
-                  </p>
+                  <div className="text-lg font-semibold text-stone-100 leading-relaxed">
+                    <MarkdownContent content={flipped ? activeCard.back : activeCard.front} inline />
+                  </div>
                 </div>
 
                 <div className="text-center text-xs text-[#e6c87a] flex items-center justify-center gap-1">
