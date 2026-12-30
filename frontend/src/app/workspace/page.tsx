@@ -10,10 +10,14 @@ import {
   CheckCircle2,
   Dna,
   Download,
+  Eye,
+  EyeOff,
   FileText,
   Flame,
   FolderKanban,
+  GraduationCap,
   LayoutGrid,
+  Loader2,
   LogOut,
   Menu,
   MessageSquareText,
@@ -32,6 +36,7 @@ import { ExamDnaFlashcardsTab } from "@/components/studyos/ExamDnaFlashcardsTab"
 import { JournalTab } from "@/components/studyos/JournalTab";
 import { AgentOrbDrawer } from "@/components/studyos/AgentOrbDrawer";
 import { RightFeatureDock } from "@/components/studyos/RightFeatureDock";
+import { GpaFtu2Tab } from "@/components/studyos/GpaFtu2Tab";
 
 interface SubjectSummary {
   id: string;
@@ -199,9 +204,18 @@ export default function WorkspacePage() {
   });
 
   const [tab, setTab] = useState<
-    "dashboard" | "portfolio" | "study" | "graph" | "exam_fsrs" | "journal" | "planner"
+    "dashboard" | "portfolio" | "study" | "graph" | "exam_fsrs" | "journal" | "gpa" | "planner"
   >("dashboard");
   const [studyosRefresh, setStudyosRefresh] = useState(0);
+  const [uiLang, setUiLang] = useState<"vi" | "en">("vi");
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [generatingQuiz, setGeneratingQuiz] = useState(false);
+  const [sendingTutor, setSendingTutor] = useState(false);
+  const [blurSummary, setBlurSummary] = useState(false);
+  const [masteredSections, setMasteredSections] = useState<Record<string, boolean>>({});
+  const [examQuestionCount, setExamQuestionCount] = useState(5);
+  const [examMcqRatio, setExamMcqRatio] = useState(80);
+  const [sampleExamName, setSampleExamName] = useState<string | null>(null);
   const [studySubtab, setStudySubtab] = useState<"docs" | "tutor" | "quiz">("docs");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -347,10 +361,23 @@ export default function WorkspacePage() {
     }
   }
 
+  async function handleDeleteSubject(e: React.MouseEvent, subjectId: string, subjectName: string) {
+    e.stopPropagation();
+    if (!window.confirm(`Bạn có chắc chắn muốn xóa môn "${subjectName}" khỏi hồ sơ không?`)) return;
+    setBannerError(null);
+    try {
+      await apiRequest(`/subjects/${subjectId}`, { method: "DELETE" });
+      setBannerInfo(`Đã xóa môn học "${subjectName}".`);
+      await refreshProfile(activeSubjectId === subjectId ? undefined : activeSubjectId || undefined);
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : "Không thể xóa môn học.");
+    }
+  }
+
   async function handleUploadPdf(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !activeSubjectId) return;
-    setBusyMessage("Đang đọc và tóm tắt tài liệu... Việc này có thể mất vài giây.");
+    setUploadingPdf(true);
     setBannerError(null);
     try {
       const formData = new FormData();
@@ -364,7 +391,7 @@ export default function WorkspacePage() {
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : "Chưa xử lý được tệp này.");
     } finally {
-      setBusyMessage(null);
+      setUploadingPdf(false);
       e.target.value = "";
     }
   }
@@ -387,7 +414,7 @@ export default function WorkspacePage() {
     if (!activeSubjectId) return;
     setTab("study");
     setStudySubtab("quiz");
-    setBusyMessage("Đang soạn câu hỏi từ tài liệu của bạn...");
+    setGeneratingQuiz(true);
     setBannerError(null);
     setAttemptResult(null);
     setAnswers({});
@@ -397,7 +424,7 @@ export default function WorkspacePage() {
         body: JSON.stringify({
           subject_id: activeSubjectId,
           assessment_type: assessmentType,
-          question_count: 5,
+          question_count: examQuestionCount,
         }),
       });
       const started = await apiRequest<{ attempt_id: string; assessment: AssessmentDetail }>(
@@ -409,7 +436,7 @@ export default function WorkspacePage() {
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : "Không thể tạo bài kiểm tra.");
     } finally {
-      setBusyMessage(null);
+      setGeneratingQuiz(false);
     }
   }
 
@@ -435,10 +462,10 @@ export default function WorkspacePage() {
 
   async function handleSendTutor(e: React.FormEvent) {
     e.preventDefault();
-    if (!tutorInput.trim() || !activeSubjectId) return;
+    if (!tutorInput.trim() || !activeSubjectId || sendingTutor) return;
     const question = tutorInput.trim();
     setTutorInput("");
-    setBusyMessage("Gia sư AI đang tìm thông tin trong tài liệu của bạn...");
+    setSendingTutor(true);
     setBannerError(null);
     try {
       let convId = conversationId;
@@ -468,7 +495,7 @@ export default function WorkspacePage() {
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : "Không thể gửi câu hỏi lúc này.");
     } finally {
-      setBusyMessage(null);
+      setSendingTutor(false);
     }
   }
 
@@ -580,13 +607,14 @@ export default function WorkspacePage() {
 
           <nav className="space-y-1.5 text-sm font-medium">
             {[
-              { id: "dashboard", label: "Tổng quan", icon: LayoutGrid },
-              { id: "portfolio", label: "Hồ sơ môn học", icon: FolderKanban },
-              { id: "study", label: "Học & Luyện tập", icon: BookOpen },
-              { id: "graph", label: "Đồ thị & Bài giảng", icon: Network },
+              { id: "dashboard", label: uiLang === "en" ? "Overview" : "Tổng quan", icon: LayoutGrid },
+              { id: "portfolio", label: uiLang === "en" ? "Subjects" : "Hồ sơ môn học", icon: FolderKanban },
+              { id: "study", label: uiLang === "en" ? "Study & Practice" : "Học & Luyện tập", icon: BookOpen },
+              { id: "graph", label: uiLang === "en" ? "Knowledge Graph" : "Đồ thị & Bài giảng", icon: Network },
               { id: "exam_fsrs", label: "Exam DNA & FSRS-6", icon: Dna },
-              { id: "journal", label: "Nhật ký học tập", icon: BookMarked },
-              { id: "planner", label: "Kế hoạch & Tiến độ", icon: CalendarDays },
+              { id: "journal", label: uiLang === "en" ? "Learning Journal" : "Nhật ký học tập", icon: BookMarked },
+              { id: "gpa", label: uiLang === "en" ? "GPA Tracker (FTU2)" : "Theo dõi GPA (FTU2)", icon: GraduationCap },
+              { id: "planner", label: uiLang === "en" ? "Study Plan" : "Kế hoạch & Tiến độ", icon: CalendarDays },
             ].map((item) => {
               const Icon = item.icon;
               const isActive = tab === item.id;
@@ -618,36 +646,71 @@ export default function WorkspacePage() {
               </div>
               <div className="space-y-1 text-xs">
                 {profileData.subjects.map((s) => (
-                  <button
+                  <div
                     key={s.id}
                     onClick={() => handleSelectSubject(s.id)}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl transition ${
+                    className={`group w-full flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl transition cursor-pointer ${
                       s.id === activeSubjectId
-                        ? "bg-[#eef4ff] text-[#0d2357] font-bold"
-                        : "text-slate-600 hover:bg-[#f4f7fc]"
+                        ? "bg-[#e6c87a]/20 border border-[#e6c87a]/45 text-[#fff8e1] font-bold"
+                        : "text-stone-300 hover:bg-white/10"
                     }`}
                   >
                     <span className="truncate">{s.name}</span>
-                    <span className="tabular-nums font-bold text-[#2557e5]">{s.overall_mastery_pct}%</span>
-                  </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="tabular-nums font-bold text-[#e6c87a]">{s.overall_mastery_pct}%</span>
+                      <button
+                        type="button"
+                        onClick={(ev) => handleDeleteSubject(ev, s.id, s.name)}
+                        title="Xóa môn học"
+                        className="opacity-50 group-hover:opacity-100 p-0.5 rounded hover:bg-red-500/25 hover:text-red-300 text-stone-400 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
           )}
         </div>
 
-        <div className="pt-4 border-t border-[#e4ecf7] flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-[#0d2357] truncate">{userName}</div>
-            <div className="text-xs text-slate-500 truncate">{profileData?.user.email}</div>
+        <div className="pt-4 border-t border-white/10 space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[11px] text-stone-400">{uiLang === "en" ? "Language" : "Ngôn ngữ"}</span>
+            <div className="inline-flex rounded-lg bg-black/45 border border-white/10 p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setUiLang("vi")}
+                className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                  uiLang === "vi" ? "bg-[#e6c87a] text-[#111711]" : "text-stone-400"
+                }`}
+              >
+                VI
+              </button>
+              <button
+                type="button"
+                onClick={() => setUiLang("en")}
+                className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                  uiLang === "en" ? "bg-[#e6c87a] text-[#111711]" : "text-stone-400"
+                }`}
+              >
+                EN
+              </button>
+            </div>
           </div>
-          <button
-            onClick={handleLogout}
-            title="Đăng xuất"
-            className="p-2 rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-600 transition"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-stone-100 truncate">{userName}</div>
+              <div className="text-xs text-stone-400 truncate">{profileData?.user.email}</div>
+            </div>
+            <button
+              onClick={handleLogout}
+              title="Đăng xuất"
+              className="p-2 rounded-xl text-stone-400 hover:bg-red-500/20 hover:text-red-300 transition cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -664,10 +727,14 @@ export default function WorkspacePage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-extrabold text-[#0d2357]">
-                  {tab === "dashboard" && "Tổng quan học tập"}
-                  {tab === "portfolio" && "Hồ sơ môn học"}
-                  {tab === "study" && "Học & Luyện tập"}
-                  {tab === "planner" && "Kế hoạch & Tiến độ"}
+                  {tab === "dashboard" && (uiLang === "en" ? "Learning Overview" : "Tổng quan học tập")}
+                  {tab === "portfolio" && (uiLang === "en" ? "Subject Portfolio" : "Hồ sơ môn học")}
+                  {tab === "study" && (uiLang === "en" ? "Study & Practice" : "Học & Luyện tập")}
+                  {tab === "graph" && (uiLang === "en" ? "Knowledge Graph & Lessons" : "Đồ thị & Bài giảng 3-in-1")}
+                  {tab === "exam_fsrs" && "Exam DNA & Flashcards FSRS-6"}
+                  {tab === "journal" && (uiLang === "en" ? "Learning Journal" : "Nhật ký học tập")}
+                  {tab === "gpa" && (uiLang === "en" ? "GPA Tracker (FTU2)" : "Theo dõi GPA (FTU2)")}
+                  {tab === "planner" && (uiLang === "en" ? "Study Plan & Progress" : "Kế hoạch & Tiến độ")}
                 </h1>
                 {activeSubject && (
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#eef4ff] text-[#2557e5]">
@@ -698,11 +765,6 @@ export default function WorkspacePage() {
         </header>
 
         <main className="p-4 md:p-7 space-y-5 flex-1 max-w-[1360px] w-full mx-auto">
-          {busyMessage && (
-            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800">
-              {busyMessage}
-            </div>
-          )}
           {bannerError && (
             <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 flex items-center justify-between">
               <span>{bannerError}</span>
@@ -721,7 +783,7 @@ export default function WorkspacePage() {
           )}
 
           {/* EMPTY STATE IF USER HAS NO SUBJECTS YET */}
-          {!activeSubject && tab !== "portfolio" && (
+          {!activeSubject && tab !== "portfolio" && tab !== "gpa" && (
             <GlowCard className="p-8 text-center max-w-xl mx-auto space-y-4">
               <h2 className="text-xl font-extrabold text-[#0d2357]">Chưa có môn học nào</h2>
               <p className="text-sm text-slate-600">
@@ -1094,25 +1156,38 @@ export default function WorkspacePage() {
                 {profileData?.subjects.map((s) => (
                   <GlowCard
                     key={s.id}
-                    onClick={() => handleSelectSubject(s.id)}
+                    onClick={async () => {
+                      await handleSelectSubject(s.id);
+                      setTab("study");
+                    }}
                     className={`p-5 cursor-pointer space-y-4 ${
-                      s.id === activeSubjectId ? "ring-2 ring-[#2557e5]" : ""
+                      s.id === activeSubjectId ? "ring-2 ring-[#e6c87a]" : ""
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         {s.code && (
-                          <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-lg bg-[#eef4ff] text-[#2557e5]">
+                          <span className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-lg bg-[#e6c87a]/15 text-[#fff3cc]">
                             {s.code}
                           </span>
                         )}
-                        <h3 className="font-extrabold text-base text-[#0d2357] mt-2">{s.name}</h3>
+                        <h3 className="font-extrabold text-base text-stone-100 mt-2">{s.name}</h3>
                       </div>
-                      {s.days_until_exam !== null && (
-                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-                          Còn {s.days_until_exam} ngày
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {s.days_until_exam !== null && (
+                          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/10 text-stone-200">
+                            Còn {s.days_until_exam} ngày
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(ev) => handleDeleteSubject(ev, s.id, s.name)}
+                          title="Xóa môn học"
+                          className="p-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 text-red-300 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <div className="flex justify-between text-xs mb-1.5">
@@ -1165,99 +1240,267 @@ export default function WorkspacePage() {
                 ))}
               </div>
 
-              {/* SUBTAB: DOCS */}
+              {/* SUBTAB: DOCS (NOTEBOOKLM LAYOUT + COGNITIVE SUMMARY + INLINE CHAT) */}
               {studySubtab === "docs" && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  <GlowCard className="lg:col-span-6 p-5 space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  <GlowCard className="lg:col-span-4 p-5 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <h3 className="font-bold text-sm text-[#0d2357]">Tài liệu môn {activeSubject.name}</h3>
-                        <p className="text-xs text-slate-500">Hỗ trợ tệp PDF văn bản, tối đa 20 MB và 100 trang.</p>
+                        <h3 className="font-bold text-sm text-stone-100">Nguồn tài liệu</h3>
+                        <p className="text-xs text-stone-400">PDF tối đa 20 MB • 100 trang</p>
                       </div>
                       <label className="btn-aurora px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
-                        <Upload className="w-3.5 h-3.5" />
-                        Tải PDF
-                        <input type="file" accept="application/pdf" className="hidden" onChange={handleUploadPdf} />
+                        {uploadingPdf ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="w-3.5 h-3.5" />
+                        )}
+                        {uploadingPdf ? "Đang đọc..." : "Tải PDF"}
+                        <input
+                          type="file"
+                          accept="application/pdf"
+                          disabled={uploadingPdf}
+                          className="hidden"
+                          onChange={handleUploadPdf}
+                        />
                       </label>
                     </div>
 
                     {materials.length === 0 ? (
-                      <p className="text-xs text-slate-500 py-6 text-center">
-                        Chưa có tài liệu nào cho môn này. Hãy tải giáo trình PDF để tạo tóm tắt và câu hỏi luyện tập.
+                      <p className="text-xs text-stone-400 py-6 text-center">
+                        Chưa có tài liệu nào cho môn này. Hãy tải giáo trình PDF để tạo tóm tắt trực quan và luyện tập.
                       </p>
                     ) : (
-                      <div className="divide-y divide-[#e4ecf7] text-xs">
-                        {materials.map((m) => (
-                          <div
-                            key={m.id}
-                            onClick={async () => {
-                              const d = await apiRequest<MaterialDetail>(`/materials/${m.id}`);
-                              setSelectedMaterial(d);
-                            }}
-                            className="py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#f8fafd] px-2 rounded-xl"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-800 truncate">{m.file_name}</div>
-                              <div className="text-slate-500 mt-0.5">{m.page_count} trang</div>
+                      <div className="space-y-2 text-xs">
+                        {materials.map((m) => {
+                          const isSel = selectedMaterial?.id === m.id;
+                          return (
+                            <div
+                              key={m.id}
+                              onClick={async () => {
+                                const d = await apiRequest<MaterialDetail>(`/materials/${m.id}`);
+                                setSelectedMaterial(d);
+                              }}
+                              className={`p-3 flex items-center justify-between gap-2 cursor-pointer rounded-2xl border transition ${
+                                isSel
+                                  ? "bg-[#e6c87a]/18 border-[#e6c87a]/45 text-[#fff8e1]"
+                                  : "bg-white/5 border-white/10 hover:border-white/25 text-stone-200"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold truncate">{m.file_name}</div>
+                                <div className="text-[11px] text-stone-400 mt-0.5">{m.page_count} trang</div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200">
+                                  {DOC_STATUS_LABELS[m.processing_status] || m.processing_status}
+                                </span>
+                                <button
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    handleDeleteMaterial(m.id);
+                                  }}
+                                  className="p-1 text-stone-400 hover:text-red-300 cursor-pointer"
+                                  title="Xóa tài liệu"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span
-                                className={`px-2.5 py-1 rounded-full font-semibold ${
-                                  m.processing_status === "ready"
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : m.processing_status === "failed"
-                                      ? "bg-red-50 text-red-700"
-                                      : "bg-blue-50 text-blue-700"
-                                }`}
-                              >
-                                {DOC_STATUS_LABELS[m.processing_status] || m.processing_status}
-                              </span>
-                              <button
-                                onClick={(ev) => {
-                                  ev.stopPropagation();
-                                  handleDeleteMaterial(m.id);
-                                }}
-                                className="p-1.5 text-slate-400 hover:text-red-600"
-                                title="Xóa tài liệu"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </GlowCard>
 
-                  <GlowCard className="lg:col-span-6 p-5 space-y-3">
-                    <h3 className="font-bold text-sm text-[#0d2357]">Tóm tắt chính</h3>
-                    {!selectedMaterial?.summary ? (
-                      <p className="text-xs text-slate-500">Chọn một tài liệu bên trái để xem tóm tắt theo chương.</p>
-                    ) : (
-                      <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
-                        <p>{selectedMaterial.summary.overview}</p>
-                        <div className="space-y-2.5">
-                          {selectedMaterial.summary.structured_sections.map((sec, idx) => (
-                            <div key={idx} className="p-3 rounded-xl bg-[#f8fafd] border border-[#e4ecf7] space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <strong className="text-[#0d2357]">{sec.heading}</strong>
-                                {sec.page_numbers?.length > 0 && (
-                                  <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-medium shrink-0">
-                                    Trang {sec.page_numbers[0]}
-                                  </span>
-                                )}
+                  <div className="lg:col-span-8 space-y-5">
+                    <GlowCard className={`p-5 space-y-4 ${blurSummary ? "blur-active" : ""}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-bold text-sm text-stone-100">Tóm tắt chính (Cognitive Summary)</h3>
+                          <p className="text-xs text-stone-400">
+                            Phân màu theo nhận thức • Bật Che từ khóa để tự kiểm tra chủ động
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setBlurSummary((b) => !b)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                            blurSummary
+                              ? "bg-[#e6c87a] text-[#111711] border-[#e6c87a]"
+                              : "bg-white/5 text-stone-200 border-white/15 hover:border-[#e6c87a]/45"
+                          }`}
+                        >
+                          {blurSummary ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          {blurSummary ? "Che từ khóa: BẬT" : "Che từ khóa: TẮT"}
+                        </button>
+                      </div>
+
+                      {!selectedMaterial?.summary ? (
+                        <p className="text-xs text-stone-400 py-4">
+                          Chọn một tài liệu bên trái để xem bản tóm tắt trực quan theo chương.
+                        </p>
+                      ) : (
+                        <div className="space-y-3 text-xs leading-relaxed">
+                          <div className="rounded-2xl bg-[#e6c87a]/12 border border-[#e6c87a]/35 p-3.5 text-stone-100">
+                            <span className="font-bold text-[#fff3cc] mr-1.5">⚡ TL;DR:</span>
+                            {selectedMaterial.summary.overview}
+                          </div>
+
+                          <div className="space-y-2.5">
+                            {selectedMaterial.summary.structured_sections.map((sec, idx) => {
+                              const palettes = [
+                                { box: "bg-sky-500/10 border-sky-400/25", tag: "bg-sky-500/20 text-sky-200", label: "Khái niệm" },
+                                { box: "bg-emerald-500/10 border-emerald-400/25", tag: "bg-emerald-500/20 text-emerald-200", label: "Quy trình / Ý chính" },
+                                { box: "bg-amber-500/10 border-amber-400/25", tag: "bg-amber-500/20 text-amber-200", label: "Trọng tâm thi" },
+                                { box: "bg-purple-500/10 border-purple-400/25", tag: "bg-purple-500/20 text-purple-200", label: "Phân loại / So sánh" },
+                              ];
+                              const p = palettes[idx % palettes.length];
+                              const secKey = `${selectedMaterial.id}-${idx}`;
+                              const isMastered = !!masteredSections[secKey];
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`p-3.5 rounded-2xl border space-y-2 transition ${p.box} ${
+                                    isMastered ? "ring-1 ring-emerald-400/50 opacity-85" : ""
+                                  }`}
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${p.tag}`}>
+                                        {p.label}
+                                      </span>
+                                      <strong className="text-stone-100">{sec.heading}</strong>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      {sec.page_numbers?.length > 0 && (
+                                        <span className="px-2 py-0.5 rounded-full bg-black/35 text-stone-300 font-mono text-[11px]">
+                                          Trang {sec.page_numbers[0]}
+                                        </span>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setMasteredSections((prev) => ({ ...prev, [secKey]: !prev[secKey] }))
+                                        }
+                                        className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                                          isMastered
+                                            ? "bg-emerald-500/25 border-emerald-400/50 text-emerald-200"
+                                            : "bg-black/30 border-white/15 text-stone-300"
+                                        }`}
+                                      >
+                                        {isMastered ? "☑ Đã thuộc" : "☐ Đã thuộc"}
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <ul className="space-y-1.5 text-stone-200 pl-1">
+                                    {sec.key_points?.map((kp, i) => (
+                                      <li key={i} className="flex items-start gap-2">
+                                        <span className="text-[#e6c87a] mt-0.5">•</span>
+                                        <span
+                                          className={blurSummary ? "blur-kw" : ""}
+                                          onClick={(ev) => ev.currentTarget.classList.toggle("revealed")}
+                                        >
+                                          {kp}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                  <div className="flex items-center gap-2 pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setTutorInput(`Giải thích dễ hiểu phần "${sec.heading}" kèm ví dụ thực tế nhé!`)}
+                                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-stone-200 text-[11px] cursor-pointer"
+                                    >
+                                      💬 Hỏi Gia sư AI
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartQuiz("mini_test")}
+                                      className="px-2.5 py-1 rounded-lg bg-[#e6c87a]/15 hover:bg-[#e6c87a]/25 text-[#fff3cc] text-[11px] cursor-pointer"
+                                    >
+                                      ⚡ Luyện câu hỏi phần này
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </GlowCard>
+
+                    {/* INLINE NOTEBOOKLM CHAT DIRECTLY BELOW MAIN SUMMARY */}
+                    <GlowCard className="p-4 space-y-3 border border-[#e6c87a]/25">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="w-7 h-7 rounded-lg btn-aurora flex items-center justify-center text-xs">AI</span>
+                          <div>
+                            <div className="text-xs font-bold text-stone-100">Hỏi nhanh tài liệu môn {activeSubject.name}</div>
+                            <div className="text-[11px] text-stone-400">Hỏi trực tiếp ngay dưới tóm tắt giống NotebookLM</div>
+                          </div>
+                        </div>
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[#e6c87a]">
+                          {materials.length} nguồn
+                        </span>
+                      </div>
+
+                      {tutorMessages.length > 0 && (
+                        <div className="space-y-2 max-h-56 overflow-y-auto pr-1 text-xs">
+                          {tutorMessages.slice(-4).map((msg) => (
+                            <div
+                              key={msg.id}
+                              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                            >
+                              <div
+                                className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl leading-relaxed ${
+                                  msg.role === "user"
+                                    ? "bg-[#e6c87a] text-[#111711] font-medium rounded-br-sm"
+                                    : "bg-white/5 border border-white/10 text-stone-200 rounded-bl-sm"
+                                }`}
+                              >
+                                {msg.content}
                               </div>
-                              {sec.key_points?.map((kp, i) => (
-                                <p key={i} className="text-slate-600">
-                                  {kp}
-                                </p>
-                              ))}
                             </div>
                           ))}
+                          {sendingTutor && (
+                            <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/8 border border-white/10">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-1" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-2" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-3" />
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    )}
-                  </GlowCard>
+                      )}
+
+                      {tutorMessages.length === 0 && sendingTutor && (
+                        <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/8 border border-white/10">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-1" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-2" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-3" />
+                        </div>
+                      )}
+
+                      <form onSubmit={handleSendTutor} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={tutorInput}
+                          onChange={(e) => setTutorInput(e.target.value)}
+                          placeholder={`Đặt câu hỏi về tài liệu môn ${activeSubject.name}...`}
+                          disabled={sendingTutor}
+                          className="flex-1 px-4 py-2.5 rounded-2xl studyos-input text-xs"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sendingTutor || !tutorInput.trim()}
+                          className="px-4 py-2.5 rounded-2xl btn-aurora text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          Gửi
+                        </button>
+                      </form>
+                    </GlowCard>
+                  </div>
                 </div>
               )}
 
@@ -1342,6 +1585,13 @@ export default function WorkspacePage() {
                         </div>
                       ))
                     )}
+                    {sendingTutor && (
+                      <div className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/8 border border-white/10">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-1" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-2" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#e6c87a] typing-dot-3" />
+                      </div>
+                    )}
                   </div>
 
                   <form onSubmit={handleSendTutor} className="flex gap-2 pt-2 border-t border-[#e4ecf7]">
@@ -1362,29 +1612,80 @@ export default function WorkspacePage() {
                 </GlowCard>
               )}
 
-              {/* SUBTAB: QUIZ */}
+              {/* SUBTAB: QUIZ (SMART EXAM CONFIGURATOR + SAMPLE EXAM + CONTEXTUAL SPINNER) */}
               {studySubtab === "quiz" && (
                 <GlowCard className="p-6 max-w-3xl space-y-5">
                   {!activeAssessment && !attemptResult && (
-                    <div className="text-center py-6 space-y-3">
-                      <h3 className="text-base font-extrabold text-[#0d2357]">
-                        Luyện tập theo tài liệu môn {activeSubject.name}
-                      </h3>
-                      <p className="text-xs text-slate-500 max-w-md mx-auto">
-                        Câu hỏi được soạn trực tiếp từ tài liệu bạn đã tải lên và chấm điểm tự động theo đáp án chuẩn.
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-3 pt-2">
+                    <div className="space-y-5">
+                      <div>
+                        <h3 className="text-base font-extrabold text-stone-100">
+                          Tạo đề &amp; Luyện tập thông minh — {activeSubject.name}
+                        </h3>
+                        <p className="text-xs text-stone-400 mt-0.5">
+                          Tùy chỉnh số câu, tỷ lệ trắc nghiệm/tự luận hoặc tải đề thi mẫu (PDF/ảnh) để AI sinh đề bám sát cấu trúc đề trường.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="p-3 rounded-2xl bg-black/30 border border-white/10 space-y-1.5">
+                          <label className="text-stone-400">Số lượng câu hỏi (3 – 15)</label>
+                          <input
+                            type="number"
+                            min={3}
+                            max={15}
+                            value={examQuestionCount}
+                            onChange={(e) => setExamQuestionCount(Math.max(3, Math.min(15, Number(e.target.value) || 5)))}
+                            className="w-full px-3 py-1.5 rounded-xl studyos-input font-bold"
+                          />
+                        </div>
+                        <div className="p-3 rounded-2xl bg-black/30 border border-white/10 space-y-1.5">
+                          <div className="flex justify-between">
+                            <span className="text-stone-400">Tỷ lệ Trắc nghiệm / Tự luận</span>
+                            <span className="font-mono font-bold text-[#e6c87a]">{examMcqRatio}% / {100 - examMcqRatio}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={20}
+                            max={100}
+                            step={10}
+                            value={examMcqRatio}
+                            onChange={(e) => setExamMcqRatio(Number(e.target.value))}
+                            className="w-full accent-[#e6c87a]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-2xl border border-dashed border-[#e6c87a]/40 bg-[#e6c87a]/8 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-stone-300">
+                          {sampleExamName ? `✓ Đã chọn đề mẫu: ${sampleExamName}` : "Tải file đề thi mẫu (PDF / Ảnh) để AI học cấu trúc đề"}
+                        </span>
+                        <label className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-stone-100 font-semibold cursor-pointer">
+                          Chọn đề mẫu
+                          <input
+                            type="file"
+                            accept="application/pdf,image/*"
+                            className="hidden"
+                            onChange={(e) => setSampleExamName(e.target.files?.[0]?.name || null)}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap gap-3 pt-1">
                         <button
                           onClick={() => handleStartQuiz("diagnostic")}
-                          className="btn-aurora px-5 py-2.5 rounded-xl text-xs font-bold"
+                          disabled={generatingQuiz}
+                          className="btn-aurora px-5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
                         >
-                          Làm bài kiểm tra đầu vào (5 câu)
+                          {generatingQuiz && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          {generatingQuiz ? "Đang soạn đề..." : `Kiểm tra đầu vào (${examQuestionCount} câu)`}
                         </button>
                         <button
                           onClick={() => handleStartQuiz("mini_test")}
-                          className="px-5 py-2.5 rounded-xl text-xs font-bold border border-[#e4ecf7] bg-white hover:bg-[#f4f7fc] text-[#0d2357]"
+                          disabled={generatingQuiz}
+                          className="px-5 py-2.5 rounded-xl text-xs font-bold border border-white/15 bg-white/5 hover:bg-white/10 text-stone-100 inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
                         >
-                          Kiểm tra nhanh (5 câu)
+                          {generatingQuiz && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          Luyện tập nhanh ({examQuestionCount} câu)
                         </button>
                       </div>
                     </div>
@@ -1652,6 +1953,8 @@ export default function WorkspacePage() {
               refreshSignal={studyosRefresh}
             />
           )}
+
+          {tab === "gpa" && <GpaFtu2Tab />}
         </main>
       </div>
 

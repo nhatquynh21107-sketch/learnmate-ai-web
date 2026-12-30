@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Dna,
   FolderKanban,
+  GraduationCap,
   LayoutGrid,
   Network,
 } from "lucide-react";
@@ -18,6 +19,7 @@ export type StudyOSTabId =
   | "graph"
   | "exam_fsrs"
   | "journal"
+  | "gpa"
   | "planner";
 
 const DOCK_ITEMS: Array<{
@@ -27,11 +29,12 @@ const DOCK_ITEMS: Array<{
 }> = [
   { id: "dashboard", label: "1. Tổng quan & Second Brain", icon: LayoutGrid },
   { id: "portfolio", label: "2. Hồ sơ môn học", icon: FolderKanban },
-  { id: "study", label: "3. Tài liệu, Gia sư & Đề thi", icon: BookOpen },
+  { id: "study", label: "3. Học & Luyện tập (NotebookLM)", icon: BookOpen },
   { id: "graph", label: "4. Bản đồ Tri thức & Bài giảng 3-in-1", icon: Network },
   { id: "exam_fsrs", label: "5. Exam DNA & Flashcards FSRS-6", icon: Dna },
   { id: "journal", label: "6. Nhật ký học tập (Auto-Journal)", icon: BookMarked },
-  { id: "planner", label: "7. Kế hoạch & Lịch ôn tập", icon: CalendarDays },
+  { id: "gpa", label: "7. Theo dõi GPA (Chuẩn FTU2)", icon: GraduationCap },
+  { id: "planner", label: "8. Kế hoạch & Lịch ôn tập", icon: CalendarDays },
 ];
 
 export function RightFeatureDock({

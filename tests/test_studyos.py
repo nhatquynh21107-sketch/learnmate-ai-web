@@ -121,3 +121,43 @@ def test_studyos_full_upgrade_flow():
         )
         assert applied.status_code == 200
         assert applied.json()["data"]["count"] == 2
+
+        # 8. Duplicate subject check & Delete subject
+        dup = client.post(
+            "/api/v1/subjects",
+            headers=headers,
+            json={"name": "Cấu trúc Dữ liệu & Giải thuật"},
+        )
+        assert dup.status_code == 409
+
+        tmp_subj = client.post("/api/v1/subjects", headers=headers, json={"name": "Môn Tạm Để Xóa"})
+        assert tmp_subj.status_code in (200, 201)
+        del_resp = client.delete(f"/api/v1/subjects/{tmp_subj.json()['data']['id']}", headers=headers)
+        assert del_resp.status_code == 200
+
+        # 9. FTU2 GPA rules (weight sum=1.0, retake max, P exclusion, NEAR_GRADE_A_RISK, What-If)
+        bad_w = client.post(
+            "/api/v1/studyos/gpa/grades",
+            headers=headers,
+            json={
+                "semester": "2026-2027_HK1",
+                "course_code": "BAD101",
+                "course_name": "Sai tỷ trọng",
+                "credits": 3,
+                "w_attendance": 0.2,
+                "w_midterm": 0.3,
+                "w_final": 0.6,
+            },
+        )
+        assert bad_w.status_code == 422
+
+        seed_g = client.post("/api/v1/studyos/gpa/seed", headers=headers)
+        assert seed_g.status_code == 200
+        assert seed_g.json()["data"]["created_count"] >= 5
+
+        gpa_sum = client.get("/api/v1/studyos/gpa/summary?target_score=8.5", headers=headers)
+        assert gpa_sum.status_code == 200
+        gdata = gpa_sum.json()["data"]
+        assert gdata["kpis"]["cumulative_gpa_4"] == 4.0  # LAW101 retake 9.0 supersedes 8.2!
+        assert gdata["kpis"]["in_progress_count"] == 2
+        assert len(gdata["what_if"]) == 2

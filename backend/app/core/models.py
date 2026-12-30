@@ -494,3 +494,24 @@ class LearningJournal(Base):
     score_delta: Mapped[float | None] = mapped_column(Float)
     meta_json: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CourseGrade(Base):
+    __tablename__ = "course_grades"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    semester: Mapped[str] = mapped_column(String(40), nullable=False)
+    course_code: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    course_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    credits: Mapped[int] = mapped_column(Integer, nullable=False)
+    counts_toward_gpa: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    w_attendance: Mapped[float] = mapped_column(Float, default=0.1, nullable=False)
+    w_midterm: Mapped[float] = mapped_column(Float, default=0.3, nullable=False)
+    w_final: Mapped[float] = mapped_column(Float, default=0.6, nullable=False)
+    score_attendance: Mapped[float | None] = mapped_column(Float)
+    score_midterm: Mapped[float | None] = mapped_column(Float)
+    score_final: Mapped[float | None] = mapped_column(Float)
+    special_grade: Mapped[str | None] = mapped_column(String(8))  # P, I, X, R
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

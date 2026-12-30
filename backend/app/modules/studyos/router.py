@@ -7,9 +7,15 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.models import Flashcard, LearningJournal, User
-from app.core.responses import ok
+from app.core.models import CourseGrade, Flashcard, LearningJournal, User
+from app.core.responses import AppError, ok
 from app.core.security import get_current_user
+from app.modules.studyos.gpa import (
+    compute_gpa_dashboard,
+    seed_sample_ftu2_grades,
+    serialize_grade,
+    validate_weights,
+)
 from app.modules.studyos.service import (
     _require_subject,
     _serialize_flashcard,
@@ -304,3 +310,85 @@ def apply_proposal(
     db: Session = Depends(get_db),
 ):
     return ok(apply_hitl_proposal(db, current_user.id, payload.action, payload.payload), request.state.request_id)
+
+
+# ---------- FTU2 GPA TRACKER ----------
+
+
+class CourseGradeCreate(BaseModel):
+    semester: str = Field(min_length=2, max_length=40)
+    course_code: str = Field(min_length=2, max_length=40)
+    course_name: str = Field(min_length=2, max_length=255)
+    credits: int = Field(ge=1, le=12)
+    counts_toward_gpa: bool = True
+    w_attendance: float = Field(default=0.1, ge=0.0, le=1.0)
+    w_midterm: float = Field(default=0.3, ge=0.0, le=1.0)
+    w_final: float = Field(default=0.6, ge=0.0, le=1.0)
+    score_attendance: float | None = Field(default=None, ge=0.0, le=10.0)
+    score_midterm: float | None = Field(default=None, ge=0.0, le=10.0)
+    score_final: float | None = Field(default=None, ge=0.0, le=10.0)
+    special_grade: str | None = Field(default=None, pattern=r"^(P|I|X|R)$")
+
+
+@router.get("/gpa/summary")
+def get_gpa_summary(
+    request: Request,
+    target_score: float = 8.5,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return ok(compute_gpa_dashboard(db, current_user.id, target_score_10=target_score), request.state.request_id)
+
+
+@router.post("/gpa/grades", status_code=201)
+def create_course_grade(
+    payload: CourseGradeCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    validate_weights(payload.w_attendance, payload.w_midterm, payload.w_final)
+    rec = CourseGrade(
+        user_id=current_user.id,
+        semester=payload.semester.strip(),
+        course_code=payload.course_code.strip().upper(),
+        course_name=payload.course_name.strip(),
+        credits=payload.credits,
+        counts_toward_gpa=payload.counts_toward_gpa,
+        w_attendance=payload.w_attendance,
+        w_midterm=payload.w_midterm,
+        w_final=payload.w_final,
+        score_attendance=payload.score_attendance,
+        score_midterm=payload.score_midterm,
+        score_final=payload.score_final,
+        special_grade=payload.special_grade,
+    )
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return ok(serialize_grade(rec), request.state.request_id)
+
+
+@router.delete("/gpa/grades/{grade_id}")
+def delete_course_grade(
+    grade_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rec = db.scalar(select(CourseGrade).where(CourseGrade.id == grade_id, CourseGrade.user_id == current_user.id))
+    if not rec:
+        raise AppError("ERR_GRADE_NOT_FOUND", "Không tìm thấy bản ghi điểm này.", status_code=404)
+    db.delete(rec)
+    db.commit()
+    return ok({"deleted_id": grade_id}, request.state.request_id)
+
+
+@router.post("/gpa/seed")
+def seed_gpa_demo(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    created = seed_sample_ftu2_grades(db, current_user.id)
+    return ok({"created_count": created}, request.state.request_id)

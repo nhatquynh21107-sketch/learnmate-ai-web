@@ -259,10 +259,20 @@ def create_subject(
 ):
     if body.target_score is not None and body.target_score > body.score_scale:
         raise AppError("ERR_VALIDATION_FAILED", "Điểm mục tiêu không được vượt quá thang điểm.", status_code=422)
+    clean_name = body.name.strip()
+    existing_subjects = db.scalars(
+        select(Subject).where(Subject.user_id == user.id, Subject.is_archived == False)  # noqa: E712
+    ).all()
+    if any(s.name.strip().lower() == clean_name.lower() for s in existing_subjects):
+        raise AppError(
+            "ERR_DUPLICATE_SUBJECT",
+            f'Môn học "{clean_name}" đã tồn tại trong hồ sơ của bạn. Vui lòng chọn tên khác.',
+            status_code=409,
+        )
     subj = Subject(
         user_id=user.id,
         code=body.code,
-        name=body.name.strip(),
+        name=clean_name,
         target_score=body.target_score,
         score_scale=body.score_scale,
         exam_date=body.exam_date,
@@ -272,6 +282,21 @@ def create_subject(
     db.commit()
     db.refresh(subj)
     return ok(_serialize_subject(db, user.id, subj), request.state.request_id)
+
+
+@router.delete("/subjects/{subject_id}")
+def delete_subject(
+    subject_id: str,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    subj = db.scalar(select(Subject).where(Subject.id == subject_id, Subject.user_id == user.id))
+    if not subj:
+        raise AppError("ERR_RESOURCE_NOT_FOUND", "Không tìm thấy môn học cần xóa.", status_code=404)
+    db.delete(subj)
+    db.commit()
+    return ok({"deleted_id": subject_id}, request.state.request_id)
 
 
 @router.get("/subjects/{subject_id}/topics")

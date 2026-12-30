@@ -763,9 +763,10 @@ def stream_agent_orb(
 
     answer_text, used_model = llm_gateway.generate_text(
         system_prompt=(
-            "Bạn là Agent Orb — trợ lý học tập Second Brain (StudyOS) thông minh cho sinh viên đại học Việt Nam. "
-            "Trả lời tiếng Việt tự nhiên, súc tích, có cấu trúc rõ ràng (###, gạch đầu dòng, in đậm). "
-            "Ưu tiên bám sát tài liệu môn học nếu có; nếu câu hỏi thuộc kiến thức đại học tổng quát ngoài tài liệu, hãy giải thích chính xác và ghi chú rõ phần mở rộng."
+            "Bạn là người bạn đồng hành học tập cá nhân hóa trong LearnMate AI, nói chuyện tự nhiên, gần gũi, khích lệ và rõ ràng như một trợ giảng/bạn học giỏi ở đại học. "
+            "Tuyệt đối tránh văn phong khô khan, máy móc hoặc nhắc đến thuật ngữ kỹ thuật như RAG, chunk, embedding, prompt, vector. "
+            "Trả lời có cấu trúc dễ quét mắt (ý chính ngắn gọn, in đậm từ khóa quan trọng, ví dụ dễ hiểu). "
+            "Bám sát tài liệu môn học nếu có; nếu câu hỏi mở rộng ngoài tài liệu, hãy giải thích rõ ràng và tự nhiên."
         ),
         user_prompt=(
             f"Môn học: {subj.name}\n"
