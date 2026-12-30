@@ -161,24 +161,23 @@ export function KnowledgeGraphTab({
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
   function masteryColor(pct: number) {
-    if (pct >= 75) return "#10b981";
-    if (pct >= 45) return "#6366f1";
+    if (pct >= 75) return "#34d399";
+    if (pct >= 45) return "#e6c87a";
     return "#f59e0b";
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <Network className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-lg font-bold text-slate-900">
-              Đồ thị Tri thức & Bài giảng 3-in-1 — {subjectName}
+            <Network className="w-5 h-5 text-[#e6c87a]" />
+            <h2 className="text-lg font-bold text-stone-100">
+              Bản đồ Tri thức & Bài giảng 3-in-1 — {subjectName}
             </h2>
           </div>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Trực quan hóa mối quan hệ tiên quyết giữa các khái niệm, xem bài giảng tóm tắt kèm sơ đồ Mermaid và kiểm tra nhanh 4 câu để cập nhật mức nắm vững.
+          <p className="text-sm text-stone-400 mt-0.5">
+            Trực quan hóa quan hệ tiên quyết giữa các khái niệm, xem bài giảng tóm tắt kèm sơ đồ Mermaid và kiểm tra nhanh 4 câu để cập nhật mức nắm vững.
           </p>
         </div>
 
@@ -186,7 +185,7 @@ export function KnowledgeGraphTab({
           type="button"
           onClick={() => handleBuildGraph(nodes.length > 0)}
           disabled={building}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-medium shadow-sm cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl btn-aurora text-sm cursor-pointer disabled:opacity-60"
         >
           <RefreshCw className={`w-4 h-4 ${building ? "animate-spin" : ""}`} />
           {building
@@ -198,17 +197,17 @@ export function KnowledgeGraphTab({
       </div>
 
       {nodes.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-3">
-          <Network className="w-10 h-10 text-indigo-400 mx-auto" />
-          <h3 className="font-semibold text-slate-900">Chưa có Đồ thị Tri thức cho môn này</h3>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
+        <div className="glass-panel rounded-3xl border-dashed border-white/20 p-10 text-center space-y-3">
+          <Network className="w-10 h-10 text-[#e6c87a] mx-auto" />
+          <h3 className="font-semibold text-stone-100">Chưa có Bản đồ Tri thức cho môn này</h3>
+          <p className="text-sm text-stone-400 max-w-md mx-auto">
             Nhấn &ldquo;Tạo Đồ thị Tri thức&rdquo; để AI trích xuất các khái niệm cốt lõi và liên kết tiên quyết từ tài liệu của bạn.
           </p>
           <button
             type="button"
             onClick={() => handleBuildGraph(false)}
             disabled={building}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl btn-aurora text-sm cursor-pointer"
           >
             <Sparkles className="w-4 h-4" />
             Khởi tạo ngay
@@ -216,30 +215,29 @@ export function KnowledgeGraphTab({
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-          {/* Interactive SVG Graph Canvas */}
-          <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+          <div className="xl:col-span-7 glass-panel rounded-3xl p-4">
             <div className="flex items-center justify-between mb-3 px-1">
-              <span className="text-xs font-semibold text-slate-600">
-                Bản đồ khái niệm ({nodes.length} nút • {edges.length} liên kết)
+              <span className="text-xs font-semibold text-stone-300 font-mono">
+                KNOWLEDGE GRAPH ({nodes.length} NODES • {edges.length} EDGES)
               </span>
-              <div className="flex items-center gap-3 text-[11px] text-slate-500">
+              <div className="flex items-center gap-3 text-[11px] text-stone-400">
                 <span className="flex items-center gap-1">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Cần ôn (&lt;45%)
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" /> Đang học
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#e6c87a]" /> Đang học
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Vững (≥75%)
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" /> Vững (≥75%)
                 </span>
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-50 border border-slate-100 overflow-hidden">
-              <svg viewBox="0 0 100 100" className="w-full h-[380px]">
+            <div className="rounded-2xl bg-black/35 border border-white/10 overflow-hidden brain-grid-overlay">
+              <svg viewBox="0 0 100 100" className="w-full h-[390px]">
                 <defs>
                   <marker
-                    id="arrow-edge"
+                    id="arrow-edge-gold"
                     viewBox="0 0 10 10"
                     refX="18"
                     refY="5"
@@ -247,7 +245,7 @@ export function KnowledgeGraphTab({
                     markerHeight="4"
                     orient="auto-start-reverse"
                   >
-                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#e6c87a" fillOpacity="0.6" />
                   </marker>
                 </defs>
 
@@ -262,10 +260,11 @@ export function KnowledgeGraphTab({
                       y1={s.y_pos}
                       x2={t.x_pos}
                       y2={t.y_pos}
-                      stroke={e.relation_type === "prerequisite" ? "#818cf8" : "#cbd5e1"}
+                      stroke={e.relation_type === "prerequisite" ? "#e6c87a" : "#6ee7b7"}
+                      strokeOpacity={0.45}
                       strokeWidth={e.relation_type === "prerequisite" ? 0.65 : 0.45}
                       strokeDasharray={e.relation_type === "related" ? "1.5 1.2" : undefined}
-                      markerEnd="url(#arrow-edge)"
+                      markerEnd="url(#arrow-edge-gold)"
                     />
                   );
                 })}
@@ -287,10 +286,10 @@ export function KnowledgeGraphTab({
                         <circle
                           cx={n.x_pos}
                           cy={n.y_pos}
-                          r={6.6}
+                          r={6.8}
                           fill="none"
-                          stroke="#4f46e5"
-                          strokeWidth={0.7}
+                          stroke="#e6c87a"
+                          strokeWidth={0.75}
                           strokeDasharray="1.4 1"
                         />
                       )}
@@ -299,7 +298,7 @@ export function KnowledgeGraphTab({
                         x={n.x_pos}
                         y={n.y_pos + 1.1}
                         textAnchor="middle"
-                        fill="#ffffff"
+                        fill="#0b110d"
                         fontSize="2.5"
                         fontWeight="bold"
                       >
@@ -307,9 +306,9 @@ export function KnowledgeGraphTab({
                       </text>
                       <text
                         x={n.x_pos}
-                        y={n.y_pos + 8.5}
+                        y={n.y_pos + 8.6}
                         textAnchor="middle"
-                        fill="#1e293b"
+                        fill={isSelected ? "#f8e7b8" : "#e7e5e4"}
                         fontSize="2.6"
                         fontWeight={isSelected ? "700" : "500"}
                       >
@@ -322,30 +321,27 @@ export function KnowledgeGraphTab({
             </div>
           </div>
 
-          {/* Right Inspector: Concept Detail + 3-in-1 Lesson & 4Q Quiz */}
-          <div className="xl:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4 max-h-[680px] overflow-y-auto">
+          <div className="xl:col-span-5 glass-panel rounded-3xl p-5 space-y-4 max-h-[680px] overflow-y-auto">
             {selectedNode ? (
               <>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700">
-                        {selectedNode.importance === "exam_hot" ? "Trọng tâm thi" : "Khái niệm cốt lõi"}
-                      </span>
-                      <span className="text-xs font-semibold text-slate-600">
-                        Nắm vững: {selectedNode.mastery_pct}%
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-slate-900 mt-1.5">{selectedNode.title}</h3>
-                    <p className="text-xs text-slate-500 mt-1">{selectedNode.summary}</p>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#e6c87a]/15 text-[#f8e7b8] border border-[#e6c87a]/30">
+                      {selectedNode.importance === "exam_hot" ? "Trọng tâm thi" : "Khái niệm cốt lõi"}
+                    </span>
+                    <span className="text-xs font-mono text-emerald-300">
+                      Mastery: {selectedNode.mastery_pct}%
+                    </span>
                   </div>
+                  <h3 className="text-base font-bold text-stone-100 mt-2">{selectedNode.title}</h3>
+                  <p className="text-xs text-stone-400 mt-1">{selectedNode.summary}</p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => handleOpenLesson(selectedNode.id, false)}
                   disabled={loadingLesson}
-                  className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-2xl btn-aurora text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <BookOpen className="w-4 h-4" />
                   {loadingLesson
@@ -356,18 +352,18 @@ export function KnowledgeGraphTab({
                 </button>
 
                 {lesson && lesson.concept_id === selectedNode.id && (
-                  <div className="space-y-4 pt-2 border-t border-slate-100">
+                  <div className="space-y-4 pt-2 border-t border-white/10">
                     <div className="space-y-2">
-                      <div className="text-xs font-bold uppercase tracking-wide text-indigo-600">
+                      <div className="text-xs font-bold uppercase tracking-wide text-[#e6c87a]">
                         1. Tóm tắt trọng tâm
                       </div>
-                      <div className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                      <div className="text-xs text-stone-200 whitespace-pre-wrap leading-relaxed bg-black/30 p-3.5 rounded-2xl border border-white/10">
                         {lesson.summary_md}
                       </div>
-                      <ul className="space-y-1 text-xs text-slate-700">
+                      <ul className="space-y-1.5 text-xs text-stone-300">
                         {lesson.key_points.map((kp, i) => (
                           <li key={i} className="flex items-start gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                             <span>{kp}</span>
                           </li>
                         ))}
@@ -375,23 +371,23 @@ export function KnowledgeGraphTab({
                     </div>
 
                     <div className="space-y-1.5">
-                      <div className="text-xs font-bold uppercase tracking-wide text-indigo-600">
+                      <div className="text-xs font-bold uppercase tracking-wide text-[#e6c87a]">
                         2. Sơ đồ tư duy (Mermaid)
                       </div>
-                      <pre className="text-[11px] bg-slate-900 text-emerald-300 p-3 rounded-xl overflow-x-auto font-mono">
+                      <pre className="text-[11px] bg-black/50 text-emerald-300 border border-white/10 p-3 rounded-2xl overflow-x-auto font-mono">
                         {lesson.mermaid_diagram}
                       </pre>
                     </div>
 
                     <div className="space-y-3">
-                      <div className="text-xs font-bold uppercase tracking-wide text-indigo-600">
-                        3. Kiểm tra nhanh 4 câu (Cập nhật Mastery EMA)
+                      <div className="text-xs font-bold uppercase tracking-wide text-[#e6c87a]">
+                        3. Kiểm tra nhanh 4 câu (Mastery EMA)
                       </div>
                       {lesson.quiz_questions.map((q, idx) => {
                         const detail = gradeResult?.details.find((d) => d.id === q.id);
                         return (
-                          <div key={q.id} className="p-3 rounded-xl border border-slate-200 space-y-2">
-                            <div className="text-xs font-semibold text-slate-900">
+                          <div key={q.id} className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                            <div className="text-xs font-semibold text-stone-100">
                               Câu {idx + 1}: {q.question}
                             </div>
                             <div className="grid grid-cols-1 gap-1.5">
@@ -402,10 +398,10 @@ export function KnowledgeGraphTab({
                                     key={key}
                                     type="button"
                                     onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: key }))}
-                                    className={`text-left text-xs px-3 py-2 rounded-lg border transition cursor-pointer ${
+                                    className={`text-left text-xs px-3 py-2 rounded-xl border transition cursor-pointer ${
                                       picked
-                                        ? "border-indigo-600 bg-indigo-50 text-indigo-900 font-medium"
-                                        : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                                        ? "border-[#e6c87a] bg-[#e6c87a]/15 text-[#f8e7b8] font-medium"
+                                        : "border-white/10 hover:bg-white/5 text-stone-300"
                                     }`}
                                   >
                                     <span className="font-bold mr-1.5">{key}.</span>
@@ -416,10 +412,10 @@ export function KnowledgeGraphTab({
                             </div>
                             {detail && (
                               <div
-                                className={`text-[11px] px-2.5 py-1.5 rounded-lg ${
+                                className={`text-[11px] px-2.5 py-1.5 rounded-xl ${
                                   detail.is_correct
-                                    ? "bg-emerald-50 text-emerald-800"
-                                    : "bg-red-50 text-red-700"
+                                    ? "bg-emerald-500/15 text-emerald-200 border border-emerald-500/30"
+                                    : "bg-red-500/15 text-red-200 border border-red-500/30"
                                 }`}
                               >
                                 {detail.is_correct ? "Chính xác!" : `Đáp án đúng: ${detail.correct_option}.`}{" "}
@@ -434,14 +430,14 @@ export function KnowledgeGraphTab({
                         type="button"
                         onClick={handleSubmitQuiz}
                         disabled={submittingQuiz}
-                        className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                        className="w-full py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-[#09120c] text-xs font-bold cursor-pointer"
                       >
                         {submittingQuiz ? "Đang chấm điểm..." : "Nộp bài & Cập nhật mức nắm vững"}
                       </button>
 
                       {gradeResult && (
-                        <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-xs text-indigo-900">
-                          Kết quả: <strong>{gradeResult.correct_count}/{gradeResult.total_questions}</strong> ({gradeResult.score_pct}%) • Mức nắm vững mới: <strong>{gradeResult.new_mastery_pct}%</strong> ({gradeResult.delta_pct >= 0 ? "+" : ""}{gradeResult.delta_pct}%) — Đã tự động ghi vào Nhật ký học tập!
+                        <div className="rounded-2xl bg-[#e6c87a]/15 border border-[#e6c87a]/35 p-3 text-xs text-[#f8e7b8]">
+                          Kết quả: <strong>{gradeResult.correct_count}/{gradeResult.total_questions}</strong> ({gradeResult.score_pct}%) • Mastery mới: <strong>{gradeResult.new_mastery_pct}%</strong> ({gradeResult.delta_pct >= 0 ? "+" : ""}{gradeResult.delta_pct}%) — Đã lưu vào Nhật ký học tập!
                         </div>
                       )}
                     </div>
@@ -449,7 +445,7 @@ export function KnowledgeGraphTab({
                 )}
               </>
             ) : (
-              <div className="text-sm text-slate-400 py-10 text-center">
+              <div className="text-sm text-stone-400 py-10 text-center">
                 Chọn một khái niệm trên đồ thị để xem chi tiết.
               </div>
             )}

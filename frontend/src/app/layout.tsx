@@ -1,25 +1,23 @@
 import type { Metadata } from "next";
-import { Geologica, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const geologica = Geologica({
+const inter = Inter({
   subsets: ["latin", "vietnamese"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-sans",
+  variable: "--font-inter",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["500", "600"],
-  variable: "--font-mono",
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-jetbrains",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "LearnMate AI — Không gian học tập cá nhân",
+  title: "LearnMate StudyOS — Second Brain cho Hành trình Học tập",
   description:
-    "Quản lý tài liệu, luyện tập theo chủ đề, hỏi đáp Gia sư AI có trang tham khảo và lập lịch ôn thi theo khung giờ rảnh.",
+    "Không gian quản lý toàn bộ quá trình học tập cá nhân hóa: Bản đồ Tri thức, Bài giảng 3-in-1, Exam DNA, Flashcards FSRS-6, Nhật ký tự động và Agent Orb.",
 };
 
 export default function RootLayout({
@@ -28,8 +26,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={`${geologica.variable} ${jetbrainsMono.variable}`}>
-      <body className="antialiased min-h-screen">{children}</body>
+    <html lang="vi" className={`${inter.variable} ${jetbrains.variable} dark`}>
+      <body className="second-brain-bg brain-grid-overlay studyos-dark text-stone-100 antialiased selection:bg-[#e6c87a]/30 selection:text-[#f8e7b8]">
+        {children}
+      </body>
     </html>
   );
 }

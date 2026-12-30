@@ -11,6 +11,7 @@ import {
   Dna,
   Download,
   FileText,
+  Flame,
   FolderKanban,
   LayoutGrid,
   LogOut,
@@ -19,6 +20,7 @@ import {
   Network,
   Plus,
   Send,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -29,6 +31,7 @@ import { KnowledgeGraphTab } from "@/components/studyos/KnowledgeGraphTab";
 import { ExamDnaFlashcardsTab } from "@/components/studyos/ExamDnaFlashcardsTab";
 import { JournalTab } from "@/components/studyos/JournalTab";
 import { AgentOrbDrawer } from "@/components/studyos/AgentOrbDrawer";
+import { RightFeatureDock } from "@/components/studyos/RightFeatureDock";
 
 interface SubjectSummary {
   id: string;
@@ -523,8 +526,8 @@ export default function WorkspacePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f4f7fc] flex items-center justify-center text-sm text-slate-600">
-        Đang tải không gian học tập của bạn...
+      <div className="min-h-screen second-brain-bg flex items-center justify-center text-sm text-stone-300">
+        Đang tải không gian Second Brain StudyOS...
       </div>
     );
   }
@@ -534,34 +537,45 @@ export default function WorkspacePage() {
   const weakestTopic = dashboard?.topic_mastery.find((t) => t.mastery_status === "needs_focus");
 
   return (
-    <div className="min-h-screen bg-[#f4f7fc] flex relative">
+    <div className="min-h-screen second-brain-bg brain-grid-overlay studyos-dark flex relative pr-0 md:pr-16">
       {mobileMenuOpen && (
         <div
           onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden"
+          className="fixed inset-0 bg-black/60 z-30 lg:hidden"
         />
       )}
 
-      {/* SIDEBAR — 4 STREAMLINED GROUPS */}
+      {/* SIDEBAR — Canderes Frosted Dark Glass */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 z-40 w-64 h-screen shrink-0 bg-white/95 backdrop-blur border-r border-[#e4ecf7] flex flex-col justify-between p-4 transition-transform lg:translate-x-0 ${
+        className={`fixed lg:sticky top-0 left-0 z-40 w-64 h-screen shrink-0 glass-panel border-r border-white/10 flex flex-col justify-between p-4 transition-transform lg:translate-x-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="space-y-5 overflow-y-auto">
           <div className="flex items-center justify-between px-2 pt-1">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl btn-aurora flex items-center justify-center font-extrabold text-sm">
-                LM
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#e6c87a] to-[#b59142] text-[#111711] flex items-center justify-center font-extrabold text-sm shadow-md">
+                <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <div className="font-extrabold text-base text-[#0d2357]">LearnMate AI</div>
-                <div className="text-xs text-slate-500">Không gian học tập</div>
+                <div className="font-bold text-base tracking-tight text-stone-100">
+                  LearnMate<span className="text-[#e6c87a]">.</span>
+                </div>
+                <div className="text-[11px] text-stone-400 font-mono">Second Brain OS</div>
               </div>
             </div>
-            <button onClick={() => setMobileMenuOpen(false)} className="lg:hidden p-1 text-slate-500">
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <span
+                title="Chuỗi ngày học liên tục"
+                className="glass-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-orange-300"
+              >
+                <Flame className="w-3.5 h-3.5 fill-orange-400 text-orange-400" />
+                7
+              </span>
+              <button onClick={() => setMobileMenuOpen(false)} className="lg:hidden p-1 text-stone-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           <nav className="space-y-1.5 text-sm font-medium">
@@ -1640,6 +1654,8 @@ export default function WorkspacePage() {
           )}
         </main>
       </div>
+
+      <RightFeatureDock activeTab={tab} onSelect={setTab} />
 
       {activeSubject && (
         <AgentOrbDrawer
