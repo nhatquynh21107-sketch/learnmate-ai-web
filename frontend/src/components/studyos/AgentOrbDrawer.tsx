@@ -104,9 +104,12 @@ export function AgentOrbDrawer({
     );
     onMutated();
     if (onNavigateTab) {
-      if (proposal.action === "build_graph") onNavigateTab("graph");
-      else if (proposal.action === "generate_flashcards" || proposal.action === "analyze_exam_dna") {
-        onNavigateTab("exam_fsrs");
+      if (
+        proposal.action === "build_graph" ||
+        proposal.action === "generate_flashcards" ||
+        proposal.action === "analyze_exam_dna"
+      ) {
+        onNavigateTab("study");
       }
     }
   }

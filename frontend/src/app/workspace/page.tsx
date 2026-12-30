@@ -8,7 +8,6 @@ import {
   BookOpen,
   CalendarDays,
   CheckCircle2,
-  Dna,
   Download,
   Eye,
   EyeOff,
@@ -22,7 +21,6 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
-  Network,
   Plus,
   Send,
   Sparkles,
@@ -32,8 +30,6 @@ import {
 } from "lucide-react";
 import { apiRequest, getIcsDownloadUrl, getToken, setToken } from "@/lib/api";
 import { GlowCard } from "@/components/GlowCard";
-import { KnowledgeGraphTab } from "@/components/studyos/KnowledgeGraphTab";
-import { ExamDnaFlashcardsTab } from "@/components/studyos/ExamDnaFlashcardsTab";
 import { JournalTab } from "@/components/studyos/JournalTab";
 import { AgentOrbDrawer } from "@/components/studyos/AgentOrbDrawer";
 import { RightFeatureDock } from "@/components/studyos/RightFeatureDock";
@@ -210,7 +206,7 @@ export default function WorkspacePage() {
   });
 
   const [tab, setTab] = useState<
-    "dashboard" | "portfolio" | "study" | "space" | "graph" | "exam_fsrs" | "journal" | "gpa" | "planner"
+    "dashboard" | "portfolio" | "study" | "space" | "journal" | "gpa" | "planner"
   >("dashboard");
   const [studyosRefresh, setStudyosRefresh] = useState(0);
   const [uiLang, setUiLang] = useState<"vi" | "en">("vi");
@@ -648,8 +644,6 @@ export default function WorkspacePage() {
               { id: "portfolio", label: uiLang === "en" ? "Subjects" : "Hồ sơ môn học", icon: FolderKanban },
               { id: "study", label: uiLang === "en" ? "Study & Practice" : "Học & Luyện tập", icon: BookOpen },
               { id: "space", label: "Study Space (Chill)", icon: Headphones },
-              { id: "graph", label: uiLang === "en" ? "Knowledge Graph" : "Đồ thị & Bài giảng", icon: Network },
-              { id: "exam_fsrs", label: "Exam DNA & FSRS-6", icon: Dna },
               { id: "journal", label: uiLang === "en" ? "Learning Journal" : "Nhật ký học tập", icon: BookMarked },
               { id: "gpa", label: uiLang === "en" ? "GPA Tracker (FTU2)" : "Theo dõi GPA (FTU2)", icon: GraduationCap },
               { id: "planner", label: uiLang === "en" ? "Study Calendar" : "Kế hoạch & Tiến độ", icon: CalendarDays },
@@ -774,8 +768,6 @@ export default function WorkspacePage() {
                   {tab === "portfolio" && (uiLang === "en" ? "Subject Portfolio" : "Hồ sơ môn học")}
                   {tab === "study" && (uiLang === "en" ? "Study & Practice" : "Học & Luyện tập")}
                   {tab === "space" && "Study Space — Pomodoro & YouTube Chill"}
-                  {tab === "graph" && (uiLang === "en" ? "Knowledge Graph & Lessons" : "Đồ thị & Bài giảng 3-in-1")}
-                  {tab === "exam_fsrs" && "Exam DNA & Flashcards FSRS-6"}
                   {tab === "journal" && (uiLang === "en" ? "Learning Journal" : "Nhật ký học tập")}
                   {tab === "gpa" && (uiLang === "en" ? "GPA Tracker (FTU2)" : "Theo dõi GPA (FTU2)")}
                   {tab === "planner" && (uiLang === "en" ? "Study Plan & Progress" : "Kế hoạch & Tiến độ")}
@@ -1514,7 +1506,7 @@ export default function WorkspacePage() {
                           <span className="w-7 h-7 rounded-lg btn-aurora flex items-center justify-center text-xs">AI</span>
                           <div>
                             <div className="text-xs font-bold text-stone-100">Hỏi nhanh tài liệu môn {activeSubject.name}</div>
-                            <div className="text-[11px] text-stone-400">Hỏi trực tiếp ngay dưới tóm tắt giống NotebookLM</div>
+                            <div className="text-[11px] text-stone-400">Hỏi đáp trực tiếp ngay dưới bản tóm tắt theo tài liệu đã chọn</div>
                           </div>
                         </div>
                         <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-[#e6c87a]">
@@ -2024,24 +2016,6 @@ export default function WorkspacePage() {
                 </GlowCard>
               </div>
             </div>
-          )}
-
-          {tab === "graph" && activeSubject && (
-            <KnowledgeGraphTab
-              subjectId={activeSubject.id}
-              subjectName={activeSubject.name}
-              refreshSignal={studyosRefresh}
-              onMutated={() => setStudyosRefresh((n) => n + 1)}
-            />
-          )}
-
-          {tab === "exam_fsrs" && activeSubject && (
-            <ExamDnaFlashcardsTab
-              subjectId={activeSubject.id}
-              subjectName={activeSubject.name}
-              refreshSignal={studyosRefresh}
-              onMutated={() => setStudyosRefresh((n) => n + 1)}
-            />
           )}
 
           {tab === "journal" && activeSubject && (

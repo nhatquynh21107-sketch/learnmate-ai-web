@@ -73,7 +73,7 @@ export function NotebookStudioPanel({
       <div className="glass-panel rounded-3xl p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-sm text-stone-100">Studio</h3>
-          <span className="text-[11px] text-stone-400 font-mono">NotebookLM</span>
+          <span className="text-[11px] text-stone-400 font-mono">AI Studio</span>
         </div>
 
         {/* 2-Column Studio Action Grid (matches NotebookLM right panel) */}
