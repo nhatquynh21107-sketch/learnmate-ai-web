@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  BookMarked,
   BookOpen,
   CalendarDays,
   CheckCircle2,
+  Dna,
   Download,
   FileText,
   FolderKanban,
@@ -14,6 +16,7 @@ import {
   LogOut,
   Menu,
   MessageSquareText,
+  Network,
   Plus,
   Send,
   Trash2,
@@ -22,6 +25,10 @@ import {
 } from "lucide-react";
 import { apiRequest, getIcsDownloadUrl, getToken, setToken } from "@/lib/api";
 import { GlowCard } from "@/components/GlowCard";
+import { KnowledgeGraphTab } from "@/components/studyos/KnowledgeGraphTab";
+import { ExamDnaFlashcardsTab } from "@/components/studyos/ExamDnaFlashcardsTab";
+import { JournalTab } from "@/components/studyos/JournalTab";
+import { AgentOrbDrawer } from "@/components/studyos/AgentOrbDrawer";
 
 interface SubjectSummary {
   id: string;
@@ -188,7 +195,10 @@ export default function WorkspacePage() {
     draft_proposal: null,
   });
 
-  const [tab, setTab] = useState<"dashboard" | "portfolio" | "study" | "planner">("dashboard");
+  const [tab, setTab] = useState<
+    "dashboard" | "portfolio" | "study" | "graph" | "exam_fsrs" | "journal" | "planner"
+  >("dashboard");
+  const [studyosRefresh, setStudyosRefresh] = useState(0);
   const [studySubtab, setStudySubtab] = useState<"docs" | "tutor" | "quiz">("docs");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -559,6 +569,9 @@ export default function WorkspacePage() {
               { id: "dashboard", label: "Tổng quan", icon: LayoutGrid },
               { id: "portfolio", label: "Hồ sơ môn học", icon: FolderKanban },
               { id: "study", label: "Học & Luyện tập", icon: BookOpen },
+              { id: "graph", label: "Đồ thị & Bài giảng", icon: Network },
+              { id: "exam_fsrs", label: "Exam DNA & FSRS-6", icon: Dna },
+              { id: "journal", label: "Nhật ký học tập", icon: BookMarked },
               { id: "planner", label: "Kế hoạch & Tiến độ", icon: CalendarDays },
             ].map((item) => {
               const Icon = item.icon;
@@ -1599,8 +1612,42 @@ export default function WorkspacePage() {
               </div>
             </div>
           )}
+
+          {tab === "graph" && activeSubject && (
+            <KnowledgeGraphTab
+              subjectId={activeSubject.id}
+              subjectName={activeSubject.name}
+              refreshSignal={studyosRefresh}
+              onMutated={() => setStudyosRefresh((n) => n + 1)}
+            />
+          )}
+
+          {tab === "exam_fsrs" && activeSubject && (
+            <ExamDnaFlashcardsTab
+              subjectId={activeSubject.id}
+              subjectName={activeSubject.name}
+              refreshSignal={studyosRefresh}
+              onMutated={() => setStudyosRefresh((n) => n + 1)}
+            />
+          )}
+
+          {tab === "journal" && activeSubject && (
+            <JournalTab
+              subjectId={activeSubject.id}
+              subjectName={activeSubject.name}
+              refreshSignal={studyosRefresh}
+            />
+          )}
         </main>
       </div>
+
+      {activeSubject && (
+        <AgentOrbDrawer
+          subjectId={activeSubject.id}
+          subjectName={activeSubject.name}
+          onMutated={() => setStudyosRefresh((n) => n + 1)}
+        />
+      )}
     </div>
   );
 }

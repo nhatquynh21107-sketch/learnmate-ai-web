@@ -52,3 +52,63 @@ export async function apiRequest<T>(
 export function getIcsDownloadUrl(planId: string): string {
   return `${API_BASE}/plans/${planId}/export.ics`;
 }
+
+export interface AgentOrbProposal {
+  action: string;
+  title: string;
+  description: string;
+  payload: Record<string, unknown>;
+}
+
+export async function streamAgentOrb(
+  subjectId: string,
+  message: string,
+  modelName: string,
+  callbacks: {
+    onStep?: (step: { stage: string; label: string }) => void;
+    onToken?: (chunk: string) => void;
+    onProposal?: (proposal: AgentOrbProposal) => void;
+    onDone?: (meta: { model: string; response_time_ms: number; has_proposal: boolean }) => void;
+  }
+) {
+  const token = getToken();
+  const res = await fetch(`${API_BASE}/studyos/agent-orb/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ subject_id: subjectId, message, model_name: modelName }),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error("Không thể kết nối luồng Agent Orb.");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() || "";
+    for (const block of blocks) {
+      let eventType = "message";
+      let dataLine = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) eventType = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+      }
+      if (!dataLine) continue;
+      try {
+        const parsed = JSON.parse(dataLine);
+        if (eventType === "step") callbacks.onStep?.(parsed);
+        else if (eventType === "token") callbacks.onToken?.(parsed.chunk || "");
+        else if (eventType === "proposal") callbacks.onProposal?.(parsed);
+        else if (eventType === "done") callbacks.onDone?.(parsed);
+      } catch {
+        // ignore partial chunk
+      }
+    }
+  }
+}

@@ -83,18 +83,57 @@ class LLMGateway:
                 pass
         return [_local_hash_embedding(t) for t in texts]
 
+    def _ordered_models(self, preferred: str | None = None) -> list[str]:
+        deprecated = {"gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest"}
+        active_defaults = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+        raw = [
+            preferred,
+            self.settings.gemini_model_primary,
+            *[m.strip() for m in self.settings.gemini_model_fallbacks.split(",") if m.strip()],
+            *active_defaults,
+        ]
+        ordered: list[str] = []
+        # Put non-deprecated models first
+        for m in raw:
+            if m and m not in deprecated and m not in ordered:
+                ordered.append(m)
+        for m in raw:
+            if m and m not in ordered:
+                ordered.append(m)
+        return ordered
+
+    def generate_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        fallback: str,
+        preferred_model: str | None = None,
+    ) -> tuple[str, str]:
+        if not self.has_gemini:
+            return fallback, f"{preferred_model or self.settings.gemini_model_primary} (local)"
+        client = self._get_client()
+        for model_name in self._ordered_models(preferred_model):
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=user_prompt,
+                    config={
+                        "system_instruction": f"{PROMPT_INJECTION_SYSTEM_GUARD}\n\n{system_prompt}",
+                        "temperature": 0.35,
+                    },
+                )
+                text = (resp.text or "").strip()
+                if text:
+                    return text, model_name
+            except Exception:
+                continue
+        return fallback, f"{preferred_model or self.settings.gemini_model_primary} (local)"
+
     def generate_json(self, system_prompt: str, user_prompt: str, fallback: Any) -> Any:
         if not self.has_gemini:
             return fallback
         client = self._get_client()
-        candidates = [self.settings.gemini_model_primary] + [
-            m.strip() for m in self.settings.gemini_model_fallbacks.split(",") if m.strip()
-        ]
-        seen: set[str] = set()
-        for model_name in candidates:
-            if model_name in seen:
-                continue
-            seen.add(model_name)
+        for model_name in self._ordered_models():
             try:
                 resp = client.models.generate_content(
                     model=model_name,

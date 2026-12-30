@@ -17,6 +17,7 @@ from app.modules.integrations.router import router as integrations_router
 from app.modules.orchestrator.router import router as orchestrator_router
 from app.modules.planner.router import router as planner_router
 from app.modules.profiles.router import router as profiles_router
+from app.modules.studyos.router import router as studyos_router
 from app.modules.tutor.router import router as tutor_router
 
 
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
+        allow_origin_regex=r"https://.*\.vercel\.app",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -100,6 +102,7 @@ def create_app() -> FastAPI:
     app.include_router(tutor_router, prefix=prefix)
     app.include_router(orchestrator_router, prefix=prefix)
     app.include_router(integrations_router, prefix=prefix)
+    app.include_router(studyos_router, prefix=prefix)
 
     return app
 

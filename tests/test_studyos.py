@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEST_DB = ROOT / "tests" / "test_studyos.db"
+if TEST_DB.exists():
+    TEST_DB.unlink()
+
+os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB}"
+os.environ["GEMINI_API_KEY"] = ""
+sys.path.insert(0, str(ROOT / "backend"))
+
+from fastapi.testclient import TestClient  # noqa: E402
+from app.main import app  # noqa: E402
+
+
+def test_studyos_full_upgrade_flow():
+    with TestClient(app) as client:
+        # 1. Register user + create subject
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "studyos@hcmut.edu.vn",
+                "password": "Password123!",
+                "full_name": "Sinh viên StudyOS",
+            },
+        )
+        assert reg.status_code in (200, 201), reg.text
+        token = reg.json()["data"]["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        subj = client.post(
+            "/api/v1/subjects",
+            headers=headers,
+            json={"name": "Cấu trúc Dữ liệu & Giải thuật", "code": "CO2003", "target_score": 9.0},
+        )
+        assert subj.status_code in (200, 201), subj.text
+        subject_id = subj.json()["data"]["id"]
+
+        # 2. Build Knowledge Graph
+        graph = client.post(
+            f"/api/v1/studyos/subjects/{subject_id}/graph/build",
+            headers=headers,
+            json={"rebuild": False},
+        )
+        assert graph.status_code == 200, graph.text
+        nodes = graph.json()["data"]["nodes"]
+        assert len(nodes) >= 4
+        concept_id = nodes[0]["id"]
+
+        # 3. Generate 3-in-1 Cached Lesson + Grade 4Q Quiz -> updates Mastery EMA & Auto-Journal
+        lesson = client.get(f"/api/v1/studyos/concepts/{concept_id}/lesson", headers=headers)
+        assert lesson.status_code == 200, lesson.text
+        ldata = lesson.json()["data"]
+        assert len(ldata["quiz_questions"]) == 4
+        assert "flowchart" in ldata["mermaid_diagram"]
+
+        answers = {q["id"]: q["correct_option"] for q in ldata["quiz_questions"]}
+        graded = client.post(
+            f"/api/v1/studyos/concepts/{concept_id}/lesson/quiz",
+            headers=headers,
+            json={"answers": answers},
+        )
+        assert graded.status_code == 200
+        assert graded.json()["data"]["score_pct"] == 100.0
+        assert graded.json()["data"]["new_mastery_pct"] > 50.0
+
+        # 4. Exam DNA Analyzer
+        dna = client.post(
+            f"/api/v1/studyos/subjects/{subject_id}/exam-dna/analyze",
+            headers=headers,
+            json={"source_name": "Đề cuối kỳ 2025", "exam_text": "Cây AVL, Đồ thị BFS/DFS, Quy hoạch động"},
+        )
+        assert dna.status_code == 200
+        assert len(dna.json()["data"]["topic_weights"]) >= 3
+
+        # 5. Flashcards FSRS-6 Generate & Review
+        gen_fc = client.post(
+            f"/api/v1/studyos/subjects/{subject_id}/flashcards/generate",
+            headers=headers,
+            json={"count": 4},
+        )
+        assert gen_fc.status_code == 200
+        card_id = gen_fc.json()["data"]["cards"][0]["id"]
+
+        rev = client.post(
+            f"/api/v1/studyos/flashcards/{card_id}/review",
+            headers=headers,
+            json={"rating": 3},
+        )
+        assert rev.status_code == 200
+        assert rev.json()["data"]["reps"] == 1
+        assert rev.json()["data"]["stability"] > 1.0
+
+        # 6. Auto-Journal recorded lesson + exam_dna + flashcard automatically
+        journals = client.get(f"/api/v1/studyos/subjects/{subject_id}/journals", headers=headers)
+        assert journals.status_code == 200
+        types = {j["entry_type"] for j in journals.json()["data"]}
+        assert "lesson_done" in types
+        assert "exam_dna" in types
+        assert "flashcard_session" in types
+
+        # 7. Agent Orb Dual-Channel SSE + HITL Proposal Apply
+        orb = client.post(
+            "/api/v1/studyos/agent-orb/chat",
+            headers=headers,
+            json={"subject_id": subject_id, "message": "Hãy tạo flashcard FSRS-6 cho các phần tôi còn yếu"},
+        )
+        assert orb.status_code == 200
+        assert "event: step" in orb.text
+        assert "event: proposal" in orb.text
+        assert "event: done" in orb.text
+
+        applied = client.post(
+            "/api/v1/studyos/proposals/apply",
+            headers=headers,
+            json={"action": "generate_flashcards", "payload": {"subject_id": subject_id, "count": 2}},
+        )
+        assert applied.status_code == 200
+        assert applied.json()["data"]["count"] == 2

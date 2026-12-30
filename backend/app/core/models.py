@@ -397,3 +397,100 @@ class SyncLog(Base):
     events_failed: Mapped[int] = mapped_column(Integer, default=0)
     error_details: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ---------- STUDYOS EXTENSION MODELS ----------
+
+
+class ConceptNode(Base):
+    __tablename__ = "concept_nodes"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    importance: Mapped[str] = mapped_column(String(20), default="core")  # core, supporting, exam_hot
+    mastery_ema: Mapped[float] = mapped_column(Float, default=0.35)
+    x_pos: Mapped[float] = mapped_column(Float, default=50.0)
+    y_pos: Mapped[float] = mapped_column(Float, default=50.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ConceptEdge(Base):
+    __tablename__ = "concept_edges"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    source_node_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("concept_nodes.id", ondelete="CASCADE"))
+    target_node_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("concept_nodes.id", ondelete="CASCADE"))
+    relation_type: Mapped[str] = mapped_column(String(32), default="prerequisite")  # prerequisite, related, extends
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ConceptLesson(Base):
+    __tablename__ = "concept_lessons"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    concept_id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("concept_nodes.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary_md: Mapped[str] = mapped_column(Text, nullable=False)
+    key_points: Mapped[list] = mapped_column(JSON, default=list)
+    mermaid_diagram: Mapped[str] = mapped_column(Text, default="")
+    quiz_questions: Mapped[list] = mapped_column(JSON, default=list)  # 4-question quick check
+    last_quiz_score_pct: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ExamDnaProfile(Base):
+    __tablename__ = "exam_dna_profiles"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    source_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    topic_weights: Mapped[list] = mapped_column(JSON, default=list)
+    bloom_distribution: Mapped[dict] = mapped_column(JSON, default=dict)
+    question_patterns: Mapped[list] = mapped_column(JSON, default=list)
+    study_recommendations: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Flashcard(Base):
+    __tablename__ = "flashcards"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    concept_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), ForeignKey("concept_nodes.id", ondelete="SET NULL"))
+    front: Mapped[str] = mapped_column(Text, nullable=False)
+    back: Mapped[str] = mapped_column(Text, nullable=False)
+    stability: Mapped[float] = mapped_column(Float, default=1.0)
+    difficulty: Mapped[float] = mapped_column(Float, default=5.0)
+    reps: Mapped[int] = mapped_column(Integer, default=0)
+    lapses: Mapped[int] = mapped_column(Integer, default=0)
+    state: Mapped[str] = mapped_column(String(20), default="new")  # new, learning, review, relearning
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LearningJournal(Base):
+    __tablename__ = "learning_journals"
+
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    entry_type: Mapped[str] = mapped_column(String(32), default="manual")  # exam_result, lesson_done, flashcard_session, exam_dna, manual
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    score_delta: Mapped[float | None] = mapped_column(Float)
+    meta_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

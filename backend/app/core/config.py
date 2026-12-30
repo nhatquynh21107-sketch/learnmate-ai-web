@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     gemini_model_primary: str = "gemini-3.5-flash-lite"
-    gemini_model_fallbacks: str = "gemini-2.5-flash-lite,gemini-flash-latest,gemini-2.5-flash"
+    gemini_model_fallbacks: str = "gemini-3.8-flash,gemini-3.5-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-001"
 
     supabase_url: str = ""
@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
 
 
 @lru_cache
