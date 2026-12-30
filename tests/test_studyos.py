@@ -161,3 +161,61 @@ def test_studyos_full_upgrade_flow():
         assert gdata["kpis"]["cumulative_gpa_4"] == 4.0  # LAW101 retake 9.0 supersedes 8.2!
         assert gdata["kpis"]["in_progress_count"] == 2
         assert len(gdata["what_if"]) == 2
+
+        # 10. Edit GPA grade inline via PUT
+        first_grade = gdata["grades"][0]
+        upd_g = client.put(
+            f"/api/v1/studyos/gpa/grades/{first_grade['id']}",
+            headers=headers,
+            json={
+                "semester": first_grade["semester"],
+                "course_code": first_grade["course_code"],
+                "course_name": first_grade["course_name"] + " (Updated)",
+                "credits": first_grade["credits"],
+                "counts_toward_gpa": first_grade["counts_toward_gpa"],
+                "w_attendance": first_grade["w_attendance"],
+                "w_midterm": first_grade["w_midterm"],
+                "w_final": first_grade["w_final"],
+                "score_attendance": 9.5,
+                "score_midterm": 9.0,
+                "score_final": 9.2,
+                "special_grade": None,
+            },
+        )
+        assert upd_g.status_code == 200
+        assert "(Updated)" in upd_g.json()["data"]["course_name"]
+
+        # 11. Manual Google-Calendar-style Study Task CRUD
+        t_create = client.post(
+            f"/api/v1/studyos/subjects/{subject_id}/planner/tasks",
+            headers=headers,
+            json={
+                "title": "Tự ôn Chương 5",
+                "task_type": "self_study",
+                "scheduled_start": "2026-12-30T19:00:00Z",
+                "duration_minutes": 90,
+            },
+        )
+        assert t_create.status_code in (200, 201)
+        task_id = t_create.json()["data"]["id"]
+
+        t_upd = client.put(
+            f"/api/v1/studyos/planner/tasks/{task_id}",
+            headers=headers,
+            json={"title": "Tự ôn Chương 5 + Làm 10 câu", "duration_minutes": 120},
+        )
+        assert t_upd.status_code == 200
+        assert t_upd.json()["data"]["duration_minutes"] == 120
+
+        t_del = client.delete(f"/api/v1/studyos/planner/tasks/{task_id}", headers=headers)
+        assert t_del.status_code == 200
+
+        # 12. Studio History & GitHub Activity Heatmap
+        studio = client.get(f"/api/v1/studyos/subjects/{subject_id}/studio-history", headers=headers)
+        assert studio.status_code == 200
+        assert studio.json()["data"]["flashcards"]["total"] >= 4
+
+        hm = client.get("/api/v1/studyos/analytics/heatmap?weeks=16", headers=headers)
+        assert hm.status_code == 200
+        assert len(hm.json()["data"]["days"]) == 112
+        assert hm.json()["data"]["total_actions"] > 0

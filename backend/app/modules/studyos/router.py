@@ -1,13 +1,28 @@
 from __future__ import annotations
 
+from collections import defaultdict
+from datetime import date, datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.models import CourseGrade, Flashcard, LearningJournal, User
+from app.core.models import (
+    Assessment,
+    ConceptEdge,
+    ConceptNode,
+    CourseGrade,
+    ExamDnaProfile,
+    Flashcard,
+    LearningJournal,
+    LearningMaterial,
+    StudyPlan,
+    StudyTask,
+    User,
+)
 from app.core.responses import AppError, ok
 from app.core.security import get_current_user
 from app.modules.studyos.gpa import (
@@ -421,3 +436,269 @@ def seed_gpa_demo(
 ):
     created = seed_sample_ftu2_grades(db, current_user.id)
     return ok({"created_count": created}, request.state.request_id)
+
+
+# ---------- MANUAL STUDY PLANNER (GOOGLE CALENDAR STYLE CRUD) ----------
+
+
+class ManualTaskCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=255)
+    task_type: str = Field(default="review", max_length=32)
+    scheduled_start: str  # ISO string e.g. 2026-12-30T19:00:00
+    duration_minutes: int = Field(default=60, ge=15, le=360)
+    priority_reason: str | None = Field(default=None, max_length=500)
+
+
+class ManualTaskUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=255)
+    task_type: str | None = Field(default=None, max_length=32)
+    scheduled_start: str | None = None
+    duration_minutes: int | None = Field(default=None, ge=15, le=360)
+    priority_reason: str | None = Field(default=None, max_length=500)
+
+
+def _parse_iso_dt(raw: str) -> datetime:
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError as exc:
+        raise AppError("ERR_INVALID_DATE", "Định dạng ngày giờ không hợp lệ.", status_code=422) from exc
+
+
+def _serialize_task(t: StudyTask) -> dict:
+    return {
+        "id": t.id,
+        "title": t.title,
+        "task_type": t.task_type,
+        "scheduled_start": t.scheduled_start.isoformat(),
+        "scheduled_end": t.scheduled_end.isoformat(),
+        "duration_minutes": t.duration_minutes,
+        "status": t.status,
+        "priority_reason": t.priority_reason,
+    }
+
+
+@router.post("/subjects/{subject_id}/planner/tasks", status_code=201)
+def create_manual_study_task(
+    subject_id: str,
+    payload: ManualTaskCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_subject(db, current_user.id, subject_id)
+    plan = db.scalar(
+        select(StudyPlan)
+        .where(StudyPlan.user_id == current_user.id, StudyPlan.subject_id == subject_id, StudyPlan.status == "active")
+        .order_by(desc(StudyPlan.version_number))
+    )
+    if not plan:
+        plan = StudyPlan(
+            user_id=current_user.id,
+            subject_id=subject_id,
+            version_number=1,
+            status="active",
+            trigger_reason="manual_calendar",
+            rationale_summary="Lịch học cá nhân do bạn tự thiết lập.",
+            confirmed_at=datetime.now(timezone.utc),
+        )
+        db.add(plan)
+        db.flush()
+
+    start_dt = _parse_iso_dt(payload.scheduled_start)
+    end_dt = start_dt + timedelta(minutes=payload.duration_minutes)
+    task = StudyTask(
+        plan_id=plan.id,
+        user_id=current_user.id,
+        subject_id=subject_id,
+        title=payload.title.strip(),
+        task_type=payload.task_type.strip() or "review",
+        scheduled_start=start_dt,
+        scheduled_end=end_dt,
+        duration_minutes=payload.duration_minutes,
+        priority_reason=(payload.priority_reason or "").strip() or None,
+        status="pending",
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return ok(_serialize_task(task), request.state.request_id)
+
+
+@router.put("/planner/tasks/{task_id}")
+def update_manual_study_task(
+    task_id: str,
+    payload: ManualTaskUpdate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    task = db.scalar(select(StudyTask).where(StudyTask.id == task_id, StudyTask.user_id == current_user.id))
+    if not task:
+        raise AppError("ERR_TASK_NOT_FOUND", "Không tìm thấy buổi học cần sửa.", status_code=404)
+    if payload.title is not None:
+        task.title = payload.title.strip()
+    if payload.task_type is not None:
+        task.task_type = payload.task_type.strip()
+    if payload.duration_minutes is not None:
+        task.duration_minutes = payload.duration_minutes
+    if payload.scheduled_start is not None:
+        task.scheduled_start = _parse_iso_dt(payload.scheduled_start)
+    task.scheduled_end = task.scheduled_start + timedelta(minutes=task.duration_minutes)
+    if payload.priority_reason is not None:
+        task.priority_reason = payload.priority_reason.strip() or None
+    db.commit()
+    db.refresh(task)
+    return ok(_serialize_task(task), request.state.request_id)
+
+
+@router.delete("/planner/tasks/{task_id}")
+def delete_manual_study_task(
+    task_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    task = db.scalar(select(StudyTask).where(StudyTask.id == task_id, StudyTask.user_id == current_user.id))
+    if not task:
+        raise AppError("ERR_TASK_NOT_FOUND", "Không tìm thấy buổi học cần xóa.", status_code=404)
+    db.delete(task)
+    db.commit()
+    return ok({"deleted_id": task_id}, request.state.request_id)
+
+
+# ---------- NOTEBOOKLM STUDIO HISTORY ----------
+
+
+@router.get("/subjects/{subject_id}/studio-history")
+def get_studio_history(
+    subject_id: str,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_subject(db, current_user.id, subject_id)
+    materials_count = db.scalar(
+        select(func.count(LearningMaterial.id)).where(
+            LearningMaterial.subject_id == subject_id, LearningMaterial.user_id == current_user.id
+        )
+    ) or 0
+    cards = db.scalars(
+        select(Flashcard).where(Flashcard.subject_id == subject_id, Flashcard.user_id == current_user.id)
+    ).all()
+    assessments = db.scalars(
+        select(Assessment)
+        .where(Assessment.subject_id == subject_id, Assessment.user_id == current_user.id)
+        .order_by(desc(Assessment.created_at))
+        .limit(8)
+    ).all()
+    dnas = db.scalars(
+        select(ExamDnaProfile)
+        .where(ExamDnaProfile.subject_id == subject_id, ExamDnaProfile.user_id == current_user.id)
+        .order_by(desc(ExamDnaProfile.created_at))
+        .limit(5)
+    ).all()
+    nodes_count = db.scalar(
+        select(func.count(ConceptNode.id)).where(
+            ConceptNode.subject_id == subject_id, ConceptNode.user_id == current_user.id
+        )
+    ) or 0
+    edges_count = db.scalar(
+        select(func.count(ConceptEdge.id)).where(
+            ConceptEdge.subject_id == subject_id, ConceptEdge.user_id == current_user.id
+        )
+    ) or 0
+
+    return ok(
+        {
+            "materials_count": materials_count,
+            "flashcards": {
+                "total": len(cards),
+                "latest_at": cards[0].created_at.isoformat() if cards else None,
+            },
+            "graph": {"nodes_count": nodes_count, "edges_count": edges_count},
+            "assessments": [
+                {
+                    "id": a.id,
+                    "title": a.title,
+                    "question_count": a.question_count,
+                    "assessment_type": a.assessment_type,
+                    "created_at": a.created_at.isoformat(),
+                }
+                for a in assessments
+            ],
+            "exam_dnas": [
+                {
+                    "id": d.id,
+                    "source_name": d.source_name,
+                    "topics_count": len(d.topic_weights or []),
+                    "created_at": d.created_at.isoformat(),
+                }
+                for d in dnas
+            ],
+        },
+        request.state.request_id,
+    )
+
+
+# ---------- GITHUB-STYLE STUDY ACTIVITY HEATMAP ----------
+
+
+@router.get("/analytics/heatmap")
+def get_study_heatmap(
+    request: Request,
+    weeks: int = 16,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    weeks = max(4, min(26, weeks))
+    today = date.today()
+    total_days = weeks * 7
+    start_date = today - timedelta(days=total_days - 1)
+    counts: dict[str, int] = defaultdict(int)
+
+    def _bump(dt: datetime | None, weight: int = 1):
+        if not dt:
+            return
+        d = dt.date()
+        if d >= start_date:
+            counts[d.isoformat()] += weight
+
+    for j in db.scalars(select(LearningJournal).where(LearningJournal.user_id == current_user.id)).all():
+        _bump(j.created_at, 2)
+    for m in db.scalars(select(LearningMaterial).where(LearningMaterial.user_id == current_user.id)).all():
+        _bump(m.created_at, 2)
+    for a in db.scalars(select(Assessment).where(Assessment.user_id == current_user.id)).all():
+        _bump(a.created_at, 3)
+    for f in db.scalars(select(Flashcard).where(Flashcard.user_id == current_user.id)).all():
+        _bump(f.last_reviewed_at or f.created_at, 1)
+    for t in db.scalars(select(StudyTask).where(StudyTask.user_id == current_user.id, StudyTask.status == "completed")).all():
+        _bump(t.completed_at or t.updated_at, 2)
+
+    days = []
+    for i in range(total_days):
+        d = start_date + timedelta(days=i)
+        ds = d.isoformat()
+        c = counts.get(ds, 0)
+        level = 0 if c == 0 else (1 if c <= 2 else (2 if c <= 5 else (3 if c <= 9 else 4)))
+        days.append({"date": ds, "count": c, "level": level})
+
+    # Compute current streak ending today or yesterday
+    streak = 0
+    cursor = today
+    while counts.get(cursor.isoformat(), 0) > 0:
+        streak += 1
+        cursor -= timedelta(days=1)
+
+    return ok(
+        {
+            "weeks": weeks,
+            "streak_days": streak,
+            "total_active_days": sum(1 for d in days if d["count"] > 0),
+            "total_actions": sum(d["count"] for d in days),
+            "days": days,
+        },
+        request.state.request_id,
+    )

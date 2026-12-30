@@ -38,14 +38,20 @@ export function ExamDnaFlashcardsTab({
   subjectId,
   subjectName,
   refreshSignal,
+  initialSubTab = "dna",
   onMutated,
 }: {
   subjectId: string;
   subjectName: string;
   refreshSignal: number;
+  initialSubTab?: "dna" | "fsrs";
   onMutated: () => void;
 }) {
-  const [subTab, setSubTab] = useState<"dna" | "fsrs">("dna");
+  const [subTab, setSubTab] = useState<"dna" | "fsrs">(initialSubTab);
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
 
   const [dnaList, setDnaList] = useState<ExamDnaProfile[]>([]);
   const [dnaSource, setDnaSource] = useState(`Đề thi mẫu — ${subjectName}`);

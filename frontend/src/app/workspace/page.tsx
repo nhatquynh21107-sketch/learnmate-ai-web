@@ -16,6 +16,7 @@ import {
   Flame,
   FolderKanban,
   GraduationCap,
+  Headphones,
   LayoutGrid,
   Loader2,
   LogOut,
@@ -39,6 +40,9 @@ import { RightFeatureDock } from "@/components/studyos/RightFeatureDock";
 import { GpaFtu2Tab } from "@/components/studyos/GpaFtu2Tab";
 import { MarkdownContent } from "@/components/studyos/MarkdownContent";
 import { StudyFlowPlanner } from "@/components/studyos/StudyFlowPlanner";
+import { PerformanceOverviewWidgets } from "@/components/studyos/PerformanceOverviewWidgets";
+import { StudySpaceTab } from "@/components/studyos/StudySpaceTab";
+import { NotebookStudioPanel } from "@/components/studyos/NotebookStudioPanel";
 
 interface SubjectSummary {
   id: string;
@@ -206,7 +210,7 @@ export default function WorkspacePage() {
   });
 
   const [tab, setTab] = useState<
-    "dashboard" | "portfolio" | "study" | "graph" | "exam_fsrs" | "journal" | "gpa" | "planner"
+    "dashboard" | "portfolio" | "study" | "space" | "graph" | "exam_fsrs" | "journal" | "gpa" | "planner"
   >("dashboard");
   const [studyosRefresh, setStudyosRefresh] = useState(0);
   const [uiLang, setUiLang] = useState<"vi" | "en">("vi");
@@ -643,11 +647,12 @@ export default function WorkspacePage() {
               { id: "dashboard", label: uiLang === "en" ? "Overview" : "Tổng quan", icon: LayoutGrid },
               { id: "portfolio", label: uiLang === "en" ? "Subjects" : "Hồ sơ môn học", icon: FolderKanban },
               { id: "study", label: uiLang === "en" ? "Study & Practice" : "Học & Luyện tập", icon: BookOpen },
+              { id: "space", label: "Study Space (Chill)", icon: Headphones },
               { id: "graph", label: uiLang === "en" ? "Knowledge Graph" : "Đồ thị & Bài giảng", icon: Network },
               { id: "exam_fsrs", label: "Exam DNA & FSRS-6", icon: Dna },
               { id: "journal", label: uiLang === "en" ? "Learning Journal" : "Nhật ký học tập", icon: BookMarked },
               { id: "gpa", label: uiLang === "en" ? "GPA Tracker (FTU2)" : "Theo dõi GPA (FTU2)", icon: GraduationCap },
-              { id: "planner", label: uiLang === "en" ? "Study Plan" : "Kế hoạch & Tiến độ", icon: CalendarDays },
+              { id: "planner", label: uiLang === "en" ? "Study Calendar" : "Kế hoạch & Tiến độ", icon: CalendarDays },
             ].map((item) => {
               const Icon = item.icon;
               const isActive = tab === item.id;
@@ -768,6 +773,7 @@ export default function WorkspacePage() {
                   {tab === "dashboard" && (uiLang === "en" ? "Learning Overview" : "Tổng quan học tập")}
                   {tab === "portfolio" && (uiLang === "en" ? "Subject Portfolio" : "Hồ sơ môn học")}
                   {tab === "study" && (uiLang === "en" ? "Study & Practice" : "Học & Luyện tập")}
+                  {tab === "space" && "Study Space — Pomodoro & YouTube Chill"}
                   {tab === "graph" && (uiLang === "en" ? "Knowledge Graph & Lessons" : "Đồ thị & Bài giảng 3-in-1")}
                   {tab === "exam_fsrs" && "Exam DNA & Flashcards FSRS-6"}
                   {tab === "journal" && (uiLang === "en" ? "Learning Journal" : "Nhật ký học tập")}
@@ -822,7 +828,7 @@ export default function WorkspacePage() {
           )}
 
           {/* EMPTY STATE IF USER HAS NO SUBJECTS YET */}
-          {!activeSubject && tab !== "portfolio" && tab !== "gpa" && (
+          {!activeSubject && tab !== "portfolio" && tab !== "gpa" && tab !== "space" && (
             <GlowCard className="p-8 text-center max-w-xl mx-auto space-y-4">
               <h2 className="text-xl font-extrabold text-[#0d2357]">Chưa có môn học nào</h2>
               <p className="text-sm text-slate-600">
@@ -983,6 +989,18 @@ export default function WorkspacePage() {
                   </p>
                 </GlowCard>
               </div>
+
+              {/* GITHUB HEATMAP + SCORE TREND GRAPH + EXAM READINESS + STUDY SPACE LAUNCHER */}
+              <PerformanceOverviewWidgets
+                subjectName={activeSubject.name}
+                overallMasteryPct={dashboard.kpis.overall_mastery_pct}
+                taskAdherencePct={dashboard.kpis.task_adherence_pct}
+                averageScaledScore={dashboard.kpis.average_scaled_score}
+                scoreScale={activeSubject.score_scale}
+                daysUntilExam={activeSubject.days_until_exam}
+                scoreTrend={dashboard.score_trend}
+                onOpenStudySpace={() => setTab("space")}
+              />
 
               {/* TOPIC MASTERY + UPCOMING TASKS */}
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -1279,10 +1297,10 @@ export default function WorkspacePage() {
                 ))}
               </div>
 
-              {/* SUBTAB: DOCS (NOTEBOOKLM LAYOUT + COGNITIVE SUMMARY + INLINE CHAT) */}
+              {/* SUBTAB: DOCS (TRUE 3-COLUMN NOTEBOOKLM LAYOUT: SOURCES | SUMMARY+CHAT | STUDIO WITH FULLSCREEN MODAL) */}
               {studySubtab === "docs" && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                  <GlowCard className="lg:col-span-4 p-5 space-y-4">
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                  <GlowCard className="xl:col-span-3 p-4 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <h3 className="font-bold text-sm text-stone-100">Nguồn tài liệu</h3>
@@ -1372,7 +1390,7 @@ export default function WorkspacePage() {
                     )}
                   </GlowCard>
 
-                  <div className="lg:col-span-8 space-y-5">
+                  <div className="xl:col-span-6 space-y-5">
                     <GlowCard className={`p-5 space-y-4 ${blurSummary ? "blur-active" : ""}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -1559,45 +1577,17 @@ export default function WorkspacePage() {
                         </button>
                       </form>
                     </GlowCard>
+                  </div>
 
-                    {/* NOTEBOOKLM STUDIO QUICK ACTIONS (MINDMAP / FLASHCARDS / EXAM DNA / QUIZ) */}
-                    <GlowCard className="p-4 space-y-3">
-                      <div className="text-xs font-bold text-stone-200">Studio Học tập nhanh (Liên kết trực tiếp từ tài liệu)</div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => setTab("graph")}
-                          className="p-3 rounded-2xl bg-sky-500/12 border border-sky-400/25 hover:border-sky-300 text-left space-y-1 cursor-pointer transition"
-                        >
-                          <Network className="w-4 h-4 text-sky-300" />
-                          <div className="font-semibold text-sky-100">Mindmap &amp; Bài giảng</div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTab("exam_fsrs")}
-                          className="p-3 rounded-2xl bg-emerald-500/12 border border-emerald-400/25 hover:border-emerald-300 text-left space-y-1 cursor-pointer transition"
-                        >
-                          <Dna className="w-4 h-4 text-emerald-300" />
-                          <div className="font-semibold text-emerald-100">Flashcards FSRS-6</div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setStudySubtab("quiz")}
-                          className="p-3 rounded-2xl bg-amber-500/12 border border-amber-400/25 hover:border-amber-300 text-left space-y-1 cursor-pointer transition"
-                        >
-                          <Sparkles className="w-4 h-4 text-amber-300" />
-                          <div className="font-semibold text-amber-100">Tạo đề kiểm tra</div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTab("gpa")}
-                          className="p-3 rounded-2xl bg-purple-500/12 border border-purple-400/25 hover:border-purple-300 text-left space-y-1 cursor-pointer transition"
-                        >
-                          <GraduationCap className="w-4 h-4 text-purple-300" />
-                          <div className="font-semibold text-purple-100">Mô phỏng GPA</div>
-                        </button>
-                      </div>
-                    </GlowCard>
+                  {/* RIGHT COLUMN: NOTEBOOKLM STUDIO PANEL WITH EXPANDABLE FULLSCREEN VIEWER */}
+                  <div className="xl:col-span-3">
+                    <NotebookStudioPanel
+                      subjectId={activeSubject.id}
+                      subjectName={activeSubject.name}
+                      refreshSignal={studyosRefresh}
+                      onStartQuiz={() => setStudySubtab("quiz")}
+                      onMutated={() => setStudyosRefresh((n) => n + 1)}
+                    />
                   </div>
                 </div>
               )}
@@ -1921,6 +1911,7 @@ export default function WorkspacePage() {
               )}
 
               <StudyFlowPlanner
+                subjectId={activeSubject.id}
                 subjectName={activeSubject.name}
                 daysUntilExam={activeSubject.days_until_exam}
                 weakestTopicTitle={weakestTopic?.title}
@@ -1929,6 +1920,7 @@ export default function WorkspacePage() {
                 generating={generatingPlan}
                 onGenerate={handleGeneratePlan}
                 onToggleTask={handleToggleTask}
+                onTasksMutated={() => loadSubjectDetails(activeSubject.id)}
               />
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -2061,6 +2053,8 @@ export default function WorkspacePage() {
           )}
 
           {tab === "gpa" && <GpaFtu2Tab />}
+
+          {tab === "space" && <StudySpaceTab subjectName={activeSubject?.name} />}
         </main>
       </div>
 

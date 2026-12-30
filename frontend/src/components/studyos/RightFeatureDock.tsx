@@ -8,6 +8,7 @@ import {
   Dna,
   FolderKanban,
   GraduationCap,
+  Headphones,
   LayoutGrid,
   Network,
 } from "lucide-react";
@@ -16,6 +17,7 @@ export type StudyOSTabId =
   | "dashboard"
   | "portfolio"
   | "study"
+  | "space"
   | "graph"
   | "exam_fsrs"
   | "journal"
@@ -27,14 +29,15 @@ const DOCK_ITEMS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: "dashboard", label: "1. Tổng quan & Second Brain", icon: LayoutGrid },
+  { id: "dashboard", label: "1. Tổng quan & Study Performance", icon: LayoutGrid },
   { id: "portfolio", label: "2. Hồ sơ môn học", icon: FolderKanban },
   { id: "study", label: "3. Học & Luyện tập (NotebookLM)", icon: BookOpen },
-  { id: "graph", label: "4. Bản đồ Tri thức & Bài giảng 3-in-1", icon: Network },
-  { id: "exam_fsrs", label: "5. Exam DNA & Flashcards FSRS-6", icon: Dna },
-  { id: "journal", label: "6. Nhật ký học tập (Auto-Journal)", icon: BookMarked },
-  { id: "gpa", label: "7. Theo dõi GPA (Chuẩn FTU2)", icon: GraduationCap },
-  { id: "planner", label: "8. Kế hoạch & Lịch ôn tập", icon: CalendarDays },
+  { id: "space", label: "4. Study Space (Pomodoro & YouTube)", icon: Headphones },
+  { id: "graph", label: "5. Bản đồ Tri thức & Bài giảng 3-in-1", icon: Network },
+  { id: "exam_fsrs", label: "6. Exam DNA & Flashcards FSRS-6", icon: Dna },
+  { id: "journal", label: "7. Nhật ký học tập (Auto-Journal)", icon: BookMarked },
+  { id: "gpa", label: "8. Theo dõi GPA (Chuẩn FTU2)", icon: GraduationCap },
+  { id: "planner", label: "9. Lịch học cá nhân & Tiến độ", icon: CalendarDays },
 ];
 
 export function RightFeatureDock({
